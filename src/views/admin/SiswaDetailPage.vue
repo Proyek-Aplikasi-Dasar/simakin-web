@@ -30,33 +30,21 @@
     </div>
 
     <div v-else class="flex flex-col gap-6">
-      <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
-        <div class="h-[86px] bg-blue-600"></div>
-        <div class="flex flex-col gap-3 px-4 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-6">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
-            <span class="-mt-10 flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-blue-600">
-              <AppIcon name="user" class="h-10 w-10" />
-            </span>
-            <div class="pb-1">
-              <h2 class="text-xl font-bold leading-7 tracking-[-0.02em] text-slate-900">{{ siswa.user?.name }}</h2>
-              <p class="text-sm leading-5 text-slate-600">{{ subline }}</p>
-            </div>
-          </div>
+      <ProfileSummary :name="siswa.user?.name" :subline="subline">
+        <template #badge>
           <span
-            :class="['inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', PKL_STATUS[pklStatus].box]"
+            :class="['inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', PKL_STATUS[pklStatus].box]"
           >
             <span :class="['h-1.5 w-1.5 rounded-full', PKL_STATUS[pklStatus].dot]" />
             {{ pklStatus === 'aktif' ? 'Aktif PKL' : PKL_STATUS[pklStatus].label }}
           </span>
-        </div>
+        </template>
 
-        <div class="grid grid-cols-1 gap-5 border-t border-slate-100 px-4 py-5 sm:px-6 md:grid-cols-2 xl:grid-cols-4">
-          <InfoItem icon="building" label="Tempat PKL" :value="lokasi?.perusahaan?.nama" :hint="perusahaan?.alamat" />
-          <InfoItem icon="user-check" label="Pembimbing" :value="lokasi?.guru?.nama" />
-          <InfoItem icon="calendar" label="Periode" :value="periode" :hint="gelombang?.nama" />
-          <InfoItem icon="smartphone" label="Kontak" :value="siswa.telp" />
-        </div>
-      </section>
+        <InfoItem icon="building" label="Tempat PKL" :value="lokasi?.perusahaan?.nama" :hint="perusahaan?.alamat" />
+        <InfoItem icon="user-check" label="Pembimbing" :value="lokasi?.guru?.nama" />
+        <InfoItem icon="calendar" label="Periode" :value="periode" :hint="gelombang?.nama" />
+        <InfoItem icon="smartphone" label="Kontak" :value="siswa.telp" />
+      </ProfileSummary>
 
       <section class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
         <StatCard v-for="s in stats" :key="s.label" v-bind="s" />
@@ -131,53 +119,84 @@
         <div class="flex flex-col gap-6">
         <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
           <CardHeader title="Aktivitas Terbaru" description="Dari aplikasi siswa." />
-          <SkeletonRows v-if="absLoading" :rows="4" :cols="2" :avatar="false" :action="false" />
-          <p v-else-if="!aktivitas.length" class="px-6 py-10 text-center text-sm text-slate-400">Belum ada aktivitas presensi.</p>
-          <ul v-else class="flex flex-col gap-5 px-4 py-6 sm:px-6">
-            <li v-for="a in aktivitas" :key="a.id" class="flex items-start gap-3">
-              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+          <SkeletonRows v-if="absLoading" :rows="3" :cols="2" :avatar="false" :action="false" />
+          <ul v-else class="flex flex-col gap-1 px-4 pb-4 sm:px-6">
+            <!-- Presensi: data nyata dari GET /api/absensi?siswa_id= (presensi terbaru). -->
+            <li v-if="terbaru" class="flex items-start gap-4 rounded-xl p-4">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                 <AppIcon name="pin" class="h-5 w-5" />
               </span>
-              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="text-[10px] font-semibold uppercase leading-4 tracking-[0.06em] text-emerald-700">Presensi</span>
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <span class="text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-emerald-700">Presensi</span>
                 <span class="text-xs font-semibold leading-[18px] text-slate-900">
-                  Presensi {{ ABSEN_STATUS[a.status]?.label ?? a.status }}{{ a.jam_masuk ? ' ' + jamOnly(a.jam_masuk) : '' }}
+                  Presensi {{ ABSEN_STATUS[terbaru.status]?.label ?? terbaru.status }}{{ terbaru.jam_masuk ? ' ' + jamOnly(terbaru.jam_masuk) : '' }}
                 </span>
-                <span class="truncate text-[11px] leading-[14px] text-slate-500">{{ a.keterangan || formatDate(a.tanggal) }}</span>
+                <span class="text-xs leading-[18px] text-slate-500">{{ aktivitasSub(terbaru) }}</span>
               </div>
-              <span class="shrink-0 text-[11px] text-slate-500">{{ a.tanggal === todayIso ? 'Hari ini' : formatShort(a.tanggal) }}</span>
+              <span class="shrink-0 text-[11px] font-medium leading-[14px] text-slate-500">
+                {{ terbaru.tanggal === todayIso ? 'Hari ini' : formatShort(terbaru.tanggal) }}
+              </span>
+            </li>
+            <li v-else class="flex items-start gap-4 rounded-xl p-4 opacity-60" aria-disabled="true">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <AppIcon name="pin" class="h-5 w-5" />
+              </span>
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <span class="text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-emerald-700">Presensi</span>
+                <span class="text-xs font-semibold leading-[18px] text-slate-900">Belum ada presensi</span>
+                <span class="text-xs leading-[18px] text-slate-500">Siswa belum mengirim presensi.</span>
+              </div>
+            </li>
+
+            <!-- Jurnal & Penilaian: endpoint belum ada di API, ditampilkan nonaktif tanpa data. -->
+            <li class="flex items-start gap-4 rounded-xl p-4 opacity-60" aria-disabled="true" title="Belum tersedia">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <AppIcon name="book-check" class="h-5 w-5" />
+              </span>
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <span class="text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-blue-600">Jurnal</span>
+                <span class="text-xs font-semibold leading-[18px] text-slate-900">Belum tersedia</span>
+                <span class="text-xs leading-[18px] text-slate-500">Menunggu endpoint jurnal dari API.</span>
+              </div>
+            </li>
+            <li class="flex items-start gap-4 rounded-xl p-4 opacity-60" aria-disabled="true" title="Belum tersedia">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <AppIcon name="star" class="h-5 w-5" />
+              </span>
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <span class="text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-blue-600">Penilaian</span>
+                <span class="text-xs font-semibold leading-[18px] text-slate-900">Belum tersedia</span>
+                <span class="text-xs leading-[18px] text-slate-500">Menunggu endpoint penilaian dari API.</span>
+              </div>
             </li>
           </ul>
         </section>
 
         <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
           <CardHeader title="Akses Cepat" />
-          <div class="flex flex-col gap-3 px-4 pb-6 sm:px-6">
+          <div class="flex flex-col gap-2 px-4 pb-5 sm:px-6">
             <router-link
               :to="`${backTo}/${id}/presensi`"
-              class="flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 hover:bg-slate-50"
+              class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 text-slate-900 hover:bg-slate-50"
             >
-              <AppIcon name="calendar-check" class="h-4 w-4" />
+              <AppIcon name="calendar-check" class="h-5 w-5" />
               Riwayat Presensi
             </router-link>
-            <button
-              type="button"
-              disabled
-              title="Belum tersedia"
-              class="flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+            <!-- Halaman jurnal & penilaian sudah ada (UI sesuai Figma); isinya nonaktif sampai endpoint API tersedia. -->
+            <router-link
+              :to="`${backTo}/${id}/jurnal`"
+              class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 text-slate-900 hover:bg-slate-50"
             >
-              <AppIcon name="file" class="h-4 w-4" />
+              <AppIcon name="book-check" class="h-5 w-5" />
               Riwayat Jurnal
-            </button>
-            <button
-              type="button"
-              disabled
-              title="Belum tersedia"
-              class="flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+            </router-link>
+            <router-link
+              :to="`${backTo}/${id}/penilaian`"
+              class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 text-slate-900 hover:bg-slate-50"
             >
-              <AppIcon name="award" class="h-4 w-4" />
+              <AppIcon name="award" class="h-5 w-5" />
               Riwayat Penilaian
-            </button>
+            </router-link>
           </div>
         </section>
         </div>
@@ -207,6 +226,7 @@ import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
 import StatCard from '../../components/StatCard.vue'
 import InfoItem from '../../components/InfoItem.vue'
+import ProfileSummary from '../../components/ProfileSummary.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import SkeletonRows from '../../components/SkeletonRows.vue'
 import PageSkeleton from '../../components/PageSkeleton.vue'
@@ -244,7 +264,17 @@ const subline = computed(() =>
 const periode = computed(() =>
   gelombang.value ? `${formatDate(gelombang.value.praktik_mulai)} – ${formatDate(gelombang.value.praktik_selesai)}` : ''
 )
-const aktivitas = computed(() => absensi.value.slice(0, 5))
+// API mengurutkan absensi dari yang terbaru, jadi elemen pertama adalah presensi terakhir.
+const terbaru = computed(() => absensi.value[0] ?? null)
+
+function aktivitasSub(a) {
+  if (a.keterangan) return a.keterangan
+  if (a.jam_masuk) {
+    const shift = a.jam_shift_mulai && a.jam_shift_selesai ? ` · shift ${jamOnly(a.jam_shift_mulai)}–${jamOnly(a.jam_shift_selesai)}` : ''
+    return `Dikirim ${jamOnly(a.jam_masuk)}${shift}`
+  }
+  return formatDate(a.tanggal)
+}
 
 const sisaHari = computed(() => {
   if (pklStatus.value !== 'aktif' || !gelombang.value) return null

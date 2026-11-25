@@ -6,7 +6,7 @@
       :subtitle="
         isEdit
           ? 'Ubah identitas, peran, hak akses, atau kata sandi pengguna.'
-          : 'Atur identitas, peran, dan hak akses pengguna baru.'
+          : 'Atur identitas, peran, dan hak akses pengguna.'
       "
     >
       <router-link
@@ -38,21 +38,23 @@
               v-model="form.nip"
               label="NIP / NIS"
               placeholder="Masukkan NIP / NIS"
-              hint="Otomatis jadi username dan password awal."
+              :hint="nipHint"
               :error="errors.nip"
-              :disabled="isEdit"
+              :locked="nipLocked"
+              :locked-hint="nipLockedHint"
             />
             <FormField
-              v-if="showEmail"
               id="email"
               v-model="form.email"
               type="email"
               label="Email"
               placeholder="Masukkan email"
+              :hint="emailHint"
               :error="errors.email"
+              :locked="emailDisabled"
+              :locked-hint="emailHint"
             />
             <FormField
-              v-if="showTelp"
               id="telp"
               v-model="form.telp"
               type="tel"
@@ -60,7 +62,10 @@
               label="Nomor Telepon"
               placeholder="Masukkan nomor telepon"
               :maxlength="20"
+              :hint="telpHint"
               :error="errors.telp"
+              :locked="telpDisabled"
+              :locked-hint="telpHint"
             />
           </div>
           <RadioCardGroup
@@ -69,7 +74,8 @@
             label="Peran Pengguna"
             :options="roleOptions"
             :error="errors.role"
-            :disabled="isEdit"
+            :locked="isEdit"
+            locked-hint="Peran tidak dapat diubah setelah akun dibuat."
           />
         </div>
         <template #footer>
@@ -189,8 +195,40 @@ const fieldErrors = computed(() => ({
 const telpUrl = ref('')
 const telpAwal = ref('')
 const telpLoaded = ref(false)
-const showTelp = computed(() => ['guru', 'siswa'].includes(form.role) && (!isEdit || telpLoaded.value))
-const showEmail = computed(() => isEdit || form.role === 'siswa')
+const telpFailed = ref(false)
+
+// nip/nis diedit lewat /api/guru|siswa/{id}, username ikut sinkron di BE
+const profilUrl = ref('')
+const nipAwal = ref('')
+const nipEditable = computed(() => isEdit && !!profilUrl.value)
+const nipLocked = computed(() => isEdit && !nipEditable.value)
+const nipHint = computed(() =>
+  isEdit
+    ? 'Mengubah ini ikut mengganti username login. Kata sandi tidak ikut berubah.'
+    : 'Otomatis jadi username dan password awal.'
+)
+const nipLockedHint = computed(() => {
+  if (loading.value) return ''
+  return form.role === 'admin'
+    ? 'Akun admin tidak punya NIP/NIS, username tidak dapat diubah.'
+    : 'NIP/NIS belum bisa dimuat.'
+})
+
+// Email: POST /api/register (admin) tidak menerima email; guru/siswa lewat /api/guru & /api/siswa;
+// saat edit semua peran lewat PUT /api/users/{id}.
+const emailDisabled = computed(() => !isEdit && form.role === 'admin')
+const emailHint = computed(() =>
+  emailDisabled.value ? 'Email admin bisa diisi lewat Edit Akun setelah akun dibuat.' : ''
+)
+
+// Nomor telepon hanya ada di data guru & siswa.
+const telpEditable = computed(() => ['guru', 'siswa'].includes(form.role) && (!isEdit || telpLoaded.value))
+const telpDisabled = computed(() => !telpEditable.value)
+const telpHint = computed(() => {
+  if (form.role === 'admin') return 'Nomor telepon hanya tersedia untuk guru dan siswa.'
+  if (telpFailed.value) return 'Nomor telepon belum bisa dimuat.'
+  return ''
+})
 
 const loading = ref(false)
 const pwSaving = ref(false)
@@ -226,8 +264,14 @@ async function loadUser() {
     form.nip = u.guru?.nip ?? u.siswa?.nis ?? u.username ?? ''
     form.email = u.email ?? ''
     form.role = ROLE_MAP[u.role_id] ?? 'guru'
-    if (form.role === 'guru' && u.guru?.id) await loadTelp(`/api/guru/${u.guru.id}`)
-    else if (form.role === 'siswa' && u.siswa?.id) await loadTelp(`/api/siswa/${u.siswa.id}`)
+    nipAwal.value = form.nip
+    if (form.role === 'guru' && u.guru?.id) {
+      profilUrl.value = `/api/guru/${u.guru.id}`
+      await loadTelp(profilUrl.value)
+    } else if (form.role === 'siswa' && u.siswa?.id) {
+      profilUrl.value = `/api/siswa/${u.siswa.id}`
+      await loadTelp(profilUrl.value)
+    }
   } catch (err) {
     toast.show(getErrorMessage(err, 'Gagal memuat data akun.'), 'error')
   } finally {
@@ -243,12 +287,22 @@ async function loadTelp(url) {
     telpUrl.value = url
     telpLoaded.value = true
   } catch {
+    telpFailed.value = true
   }
 }
 
 onMounted(() => {
   if (isEdit) loadUser()
 })
+
+const TELP_PATTERN = /^[0-9+\-\s()]+$/ 
+
+function telpError(value) {
+  const v = value.trim()
+  if (!v) return ''
+  if (v.length > 20) return 'Nomor telepon maksimal 20 karakter.'
+  return TELP_PATTERN.test(v) ? '' : 'Format nomor telepon tidak valid.'
+}
 
 async function submit() {
   if (saving.value || loading.value) return
@@ -259,7 +313,7 @@ async function submit() {
   localErrors.telp = ''
   const nip = form.nip.trim()
   if (form.role === 'guru' || form.role === 'siswa') {
-    if (form.telp.trim().length > 20) localErrors.telp = 'Nomor telepon maksimal 20 karakter.'
+    localErrors.telp = telpError(form.telp)
     if (nip && nip.length < 8) {
       localErrors.nip = `${form.role === 'siswa' ? 'NIS' : 'NIP'} minimal 8 karakter agar bisa jadi kata sandi awal.`
     }
@@ -274,6 +328,7 @@ async function submit() {
         name: form.nama.trim(),
         nip,
         username: nip,
+        email: form.email.trim() || null,
         telp: form.telp.trim() || null,
         password: nip,
         password_confirmation: nip,
@@ -317,8 +372,9 @@ async function submit() {
 
 async function submitEdit() {
   localErrors.nama = form.nama.trim() ? '' : 'Kolom ini wajib diisi'
-  localErrors.telp = showTelp.value && form.telp.trim().length > 20 ? 'Nomor telepon maksimal 20 karakter.' : ''
-  if (localErrors.nama || localErrors.telp) return
+  localErrors.telp = telpEditable.value ? telpError(form.telp) : ''
+  localErrors.nip = nipEditable.value && !form.nip.trim() ? 'Kolom ini wajib diisi' : ''
+  if (localErrors.nama || localErrors.telp || localErrors.nip) return
 
   const ok = await save({
     mode: 'edit',
@@ -331,15 +387,21 @@ async function submitEdit() {
   if (!ok) return
 
   const telp = form.telp.trim()
-  if (showTelp.value && telp !== telpAwal.value) {
+  const nip = form.nip.trim()
+  const body = {}
+  if (telpEditable.value && telp !== telpAwal.value) body.telp = telp || null
+  if (nipEditable.value && nip !== nipAwal.value) body[form.role === 'guru' ? 'nip' : 'nis'] = nip
+  if (Object.keys(body).length) {
     telpSaving.value = true
     try {
-      await api.put(telpUrl.value, { telp: telp || null })
+      await api.put(profilUrl.value, body)
     } catch (err) {
       const status = err.response?.status
       if (status === 422) {
-        localErrors.telp = err.response.data?.errors?.telp?.[0] ?? getErrorMessage(err, 'Nomor telepon tidak valid.')
-        toast.show('Akun tersimpan, tetapi nomor telepon gagal disimpan.', 'error')
+        const e = err.response.data?.errors ?? {}
+        localErrors.nip = e.nip?.[0] ?? e.nis?.[0] ?? e.username?.[0] ?? ''
+        localErrors.telp = e.telp?.[0] ?? ''
+        toast.show('Akun tersimpan, tetapi NIP/NIS atau nomor telepon gagal disimpan.', 'error')
       } else if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
         toast.show(getErrorMessage(err), 'error')
       }

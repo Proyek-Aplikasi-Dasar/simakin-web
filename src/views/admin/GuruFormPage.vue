@@ -1,5 +1,5 @@
 <template>
-  <div class="p-8">
+  <div class="p-4 sm:p-8">
     <PageHeader
       :breadcrumb="[{ label: 'Guru Pembimbing', to: backTo }, { label: pageTitle }]"
       :title="pageTitle"
@@ -22,13 +22,22 @@
       </router-link>
     </div>
 
-    <form v-else class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]" novalidate @submit.prevent="submit">
+    <form v-else class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]" novalidate @submit.prevent="submit">
       <div class="flex flex-col gap-6">
         <FormCard title="Identitas Guru" description="Pastikan data sesuai dokumen kepegawaian.">
           <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
             <FormField id="name" v-model="form.name" label="Nama Lengkap (beserta gelar)" placeholder="Masukkan nama lengkap" :error="err('name')" />
-            <FormField id="nip" v-model="form.nip" label="NIP" placeholder="Masukkan NIP" :error="local.nip || fieldErrors.nip || fieldErrors.username || ''" />
-            <FormField v-if="isEdit" id="email" :model-value="form.email" type="email" label="Email" readonly />
+            <FormField id="nip" v-model="form.nip" label="NIP" placeholder="Masukkan NIP" :error="local.nip || fieldErrors.nip || fieldErrors.username || fieldErrors.password || ''" />
+            <FormField
+              id="email"
+              v-model="form.email"
+              type="email"
+              inputmode="email"
+              label="Email"
+              placeholder="Contoh: nama@sekolah.sch.id (opsional)"
+              :maxlength="255"
+              :error="err('email')"
+            />
             <FormField
               id="telp"
               v-model="form.telp"
@@ -65,16 +74,10 @@
               v-model="form.alamat"
               class="md:col-span-2"
               textarea
-              :rows="isEdit ? 5 : 3"
+              :rows="5"
               label="Alamat"
               placeholder="Alamat lengkap (opsional)"
               :error="err('alamat')"
-            />
-            <SwitchRow
-              v-model="form.is_active"
-              class="md:col-span-2"
-              label="Status aktif"
-              hint="Guru nonaktif tidak muncul sebagai pilihan pembimbing."
             />
           </div>
 
@@ -91,40 +94,24 @@
           </template>
         </FormCard>
 
-        <FormCard v-if="!isEdit" title="Akun Guru" description="Username login guru selalu sama dengan NIP.">
-          <div class="-my-3">
-            <SwitchRow v-model="form.akun_otomatis" label="Buat akun otomatis" hint="Kata sandi awal memakai NIP (minimal 8 karakter)." />
-          </div>
-
-          <div v-if="showPassword" :class="['grid grid-cols-1 gap-5 md:grid-cols-2', !isEdit && 'mt-5']">
-            <FormField
-              id="password"
-              v-model="form.password"
-              type="password"
-              :label="isEdit ? 'Kata Sandi Baru' : 'Kata Sandi'"
-              placeholder="Minimal 8 karakter"
-              :hint="isEdit ? 'Kosongkan jika tidak ingin mengubah.' : ''"
-              :error="local.password || fieldErrors.password || ''"
-            />
-            <FormField
-              id="password_confirmation"
-              v-model="form.password_confirmation"
-              type="password"
-              label="Konfirmasi Kata Sandi"
-              placeholder="Ulangi kata sandi"
-              :error="local.password_confirmation"
-            />
-          </div>
-        </FormCard>
       </div>
 
       <FormCard title="Alokasi Siswa" :description="alokasiDeskripsi">
         <template #action>
-          <router-link to="/admin/lokasi-penempatan" class="text-xs font-semibold text-blue-600 hover:underline">Tambah</router-link>
+          <router-link v-if="isEdit" to="/admin/lokasi-penempatan" class="text-xs font-semibold text-blue-600 hover:underline">Tambah</router-link>
+          <button
+            v-else
+            type="button"
+            disabled
+            title="Simpan data guru dulu sebelum mengalokasikan siswa"
+            class="cursor-not-allowed text-xs font-semibold text-slate-400"
+          >
+            Tambah
+          </button>
         </template>
 
-        <p v-if="!isEdit" class="py-6 text-center text-sm text-slate-400">
-          Alokasi siswa dilakukan lewat menu Lokasi &amp; Penempatan.
+        <p v-if="!isEdit" class="text-sm leading-[22px] text-slate-500">
+          Belum ada siswa dialokasikan. Simpan data guru terlebih dahulu untuk memilih siswa bimbingan.
         </p>
         <p v-else-if="!alokasi.length" class="py-6 text-center text-sm text-slate-400">Belum ada siswa yang dialokasikan.</p>
         <ul v-else class="flex flex-col gap-4">
@@ -170,7 +157,6 @@ import { useMasterResource } from '../../composables/useMasterResource'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
 import FormField from '../../components/FormField.vue'
-import SwitchRow from '../../components/SwitchRow.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import PageSkeleton from '../../components/PageSkeleton.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
@@ -193,9 +179,6 @@ const form = reactive({
   kuota_bimbingan: '',
   alamat: '',
   is_active: true,
-  akun_otomatis: true,
-  password: '',
-  password_confirmation: '',
 })
 const jurusanOptions = ref([{ value: 'none', label: 'Belum ditentukan' }])
 const alokasi = ref([])
@@ -211,8 +194,7 @@ const local = reactive({})
 const err = (key) => local[key] || fieldErrors.value[key] || ''
 watch(() => form.name, () => delete local.name)
 watch(() => form.nip, () => delete local.nip)
-
-const showPassword = computed(() => isEdit || !form.akun_otomatis)
+watch(() => form.email, () => delete local.email)
 
 const alokasiDeskripsi = computed(() => {
   if (!isEdit) return 'Diatur setelah guru disimpan.'
@@ -253,17 +235,15 @@ function validate() {
 
   if (!form.name.trim()) local.name = 'Kolom ini wajib diisi'
   if (!nip) local.nip = 'Kolom ini wajib diisi'
+  if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    local.email = 'Format email tidak valid.'
+  }
   if (form.kuota_bimbingan !== '' && !/^\d+$/.test(String(form.kuota_bimbingan))) {
     local.kuota_bimbingan = 'Kuota harus berupa bilangan bulat 0 atau lebih.'
   }
 
-  if (!isEdit && form.akun_otomatis) {
-    if (nip && nip.length < 8) {
-      local.nip = 'NIP minimal 8 karakter agar bisa jadi kata sandi awal. Matikan "Buat akun otomatis" untuk mengisi sendiri.'
-    }
-  } else if (!isEdit || form.password || form.password_confirmation) {
-    if (form.password.length < 8) local.password = 'Kata sandi minimal 8 karakter.'
-    if (form.password !== form.password_confirmation) local.password_confirmation = 'Konfirmasi kata sandi tidak cocok.'
+  if (!isEdit && nip && nip.length < 8) {
+    local.nip = 'NIP minimal 8 karakter karena dipakai sebagai kata sandi awal.'
   }
 
   return Object.keys(local).length === 0
@@ -277,6 +257,7 @@ async function submit() {
     name: form.name.trim(),
     nip,
     username: nip,
+    email: form.email.trim() || null,
     telp: form.telp.trim() || null,
     jurusan_id: form.jurusan_id === 'none' ? null : Number(form.jurusan_id),
     kuota_bimbingan: form.kuota_bimbingan === '' ? null : Number(form.kuota_bimbingan),
@@ -284,12 +265,9 @@ async function submit() {
     is_active: form.is_active,
   }
 
-  if (!isEdit && form.akun_otomatis) {
+  if (!isEdit) {
     values.password = nip
     values.password_confirmation = nip
-  } else if (form.password) {
-    values.password = form.password
-    values.password_confirmation = form.password_confirmation
   }
 
   const ok = await save({ mode: isEdit ? 'edit' : 'create', row: { id: props.id }, values })

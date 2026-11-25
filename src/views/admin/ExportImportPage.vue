@@ -105,10 +105,14 @@
             </div>
             <button
               type="button"
-              disabled
+              :disabled="!e.endpoint || exportingKey === e.endpoint"
               :aria-label="`Unduh ${e.label}`"
-              title="Menunggu endpoint BE"
-              class="flex h-10 w-10 shrink-0 cursor-not-allowed items-center justify-center rounded-xl border border-slate-200 opacity-60"
+              :title="e.endpoint ? `Unduh ${e.label}` : 'Menunggu endpoint BE'"
+              :class="[
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200',
+                e.endpoint ? 'hover:bg-slate-50 disabled:opacity-60' : 'cursor-not-allowed opacity-60',
+              ]"
+              @click="getExport(e)"
             >
               <AppIcon name="download" class="h-5 w-5" />
             </button>
@@ -129,10 +133,14 @@
             </div>
             <button
               type="button"
-              disabled
+              :disabled="!e.endpoint || exportingKey === e.endpoint"
               :aria-label="`Unduh ${e.label}`"
-              title="Menunggu endpoint BE"
-              class="flex h-10 w-10 shrink-0 cursor-not-allowed items-center justify-center rounded-xl border border-slate-200 opacity-60"
+              :title="e.endpoint ? `Unduh ${e.label}` : 'Menunggu endpoint BE'"
+              :class="[
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200',
+                e.endpoint ? 'hover:bg-slate-50 disabled:opacity-60' : 'cursor-not-allowed opacity-60',
+              ]"
+              @click="getExport(e)"
             >
               <AppIcon name="download" class="h-5 w-5" />
             </button>
@@ -152,7 +160,7 @@ import FormField from '../../components/FormField.vue'
 import FileDropzone from '../../components/FileDropzone.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import { useToastStore } from '../../stores/toast'
-import { downloadTemplate, templateErrorMessage, uploadExcel, uploadErrorMessage } from '../../utils/bulk'
+import { downloadTemplate, downloadExport, templateErrorMessage, uploadExcel, uploadErrorMessage } from '../../utils/bulk'
 
 const router = useRouter()
 const toast = useToastStore()
@@ -163,12 +171,15 @@ const importing = ref(false)
 const result = ref(null)
 const dropKey = ref(0)
 const downloading = ref('')
+const exportingKey = ref('')
 
 const importEndpoints = {
   Siswa: '/api/siswa/bulk-upload',
   Guru: '/api/guru/bulk-upload',
   Perusahaan: '/api/perusahaan/bulk-upload',
+  'Program Studi': '/api/jurusan/bulk-upload',
   Kompetensi: '/api/kompetensi/bulk-upload',
+  'Gelombang PKL': '/api/gelombang/bulk-upload',
   Akun: '/api/users/bulk-upload',
 }
 const importOptions = computed(() =>
@@ -213,6 +224,18 @@ async function getTemplate(type) {
   }
 }
 
+async function getExport(item) {
+  if (!item.endpoint || exportingKey.value) return
+  exportingKey.value = item.endpoint
+  try {
+    await downloadExport(item.endpoint, item.file)
+  } catch (err) {
+    toast.show(await templateErrorMessage(err), 'error')
+  } finally {
+    exportingKey.value = ''
+  }
+}
+
 const tones = {
   blue: 'bg-blue-50 text-blue-600',
   green: 'bg-emerald-50 text-emerald-700',
@@ -223,26 +246,26 @@ const templates = [
   { label: 'Siswa', type: 'siswa', icon: 'users', tone: 'blue' },
   { label: 'Guru', type: 'guru', icon: 'user-check', tone: 'blue' },
   { label: 'Perusahaan', type: 'perusahaan', icon: 'building', tone: 'amber' },
-  { label: 'Program Studi', type: '', icon: 'cap', tone: 'blue' },
+  { label: 'Program Studi', type: 'jurusan', icon: 'cap', tone: 'blue' },
   { label: 'Kompetensi', type: 'kompetensi', icon: 'clipboard-list', tone: 'blue' },
   { label: 'Akun', type: 'akun', icon: 'shield', tone: 'blue' },
-  { label: 'Gelombang PKL', type: '', icon: 'calendar-check', tone: 'green' },
+  { label: 'Gelombang PKL', type: 'gelombang', icon: 'calendar-check', tone: 'green' },
 ]
 
 const exportData = [
   { label: 'Data Siswa PKL', icon: 'users', tone: 'blue' },
   { label: 'Data Guru Pembimbing', icon: 'user-check', tone: 'blue' },
   { label: 'Data Perusahaan Mitra', icon: 'building', tone: 'amber' },
-  { label: 'Program Studi', icon: 'cap', tone: 'blue' },
+  { label: 'Program Studi', icon: 'cap', tone: 'blue', endpoint: '/api/jurusan/export', file: 'jurusan' },
   { label: 'Kompetensi (KI/KD)', icon: 'clipboard-list', tone: 'blue' },
-  { label: 'Gelombang PKL', icon: 'calendar-check', tone: 'green' },
+  { label: 'Gelombang PKL', icon: 'calendar-check', tone: 'green', endpoint: '/api/gelombang/export', file: 'gelombang' },
   { label: 'Soft Skill', icon: 'award', tone: 'amber' },
   { label: 'Lokasi & Penempatan', icon: 'pin', tone: 'blue', hint: 'Penempatan siswa per perusahaan' },
 ]
 
 const exportReports = [
   { label: 'Pengajuan PKL', icon: 'clipboard-list', tone: 'blue', hint: 'Semua status pengajuan' },
-  { label: 'Presensi Siswa', icon: 'clipboard-check', tone: 'blue' },
+  { label: 'Presensi Siswa', icon: 'clipboard-check', tone: 'blue', endpoint: '/api/absensi/export', file: 'presensi-siswa' },
   { label: 'Jurnal Harian', icon: 'file', tone: 'blue' },
   { label: 'Rekap Presensi & Jurnal', icon: 'chart', tone: 'blue' },
 ]

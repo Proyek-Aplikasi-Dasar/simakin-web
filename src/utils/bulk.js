@@ -10,6 +10,33 @@ export async function downloadTemplate(type) {
   URL.revokeObjectURL(url)
 }
 
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function filenameFrom(headers, fallback) {
+  const disposition = headers?.['content-disposition'] ?? ''
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)
+  if (!match) return fallback
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return match[1]
+  }
+}
+
+// Unduh hasil export .xlsx dari BE (mis. GET /api/jurusan/export). `name` dipakai sebagai nama file cadangan.
+export async function downloadExport(endpoint, name) {
+  const res = await api.get(endpoint, { responseType: 'blob' })
+  const today = new Date().toISOString().slice(0, 10)
+  saveBlob(res.data, filenameFrom(res.headers, `${name}-${today}.xlsx`))
+}
+
 export async function templateErrorMessage(err) {
   const body = err.response?.data
   if (body instanceof Blob) {

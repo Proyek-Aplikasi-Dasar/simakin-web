@@ -28,7 +28,7 @@
             :key="tab.key"
             type="button"
             :disabled="tab.disabled"
-            :title="tab.disabled ? 'Menunggu status akun dari BE' : undefined"
+            :title="tab.disabled ? 'Belum tersedia: API belum menyediakan filter status akun' : undefined"
             :class="[
               'flex items-center gap-2 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-semibold',
               tab.disabled
@@ -49,7 +49,7 @@
             >
               {{ counts[tab.key] }}
             </span>
-            <span v-else-if="loadingCounts" class="h-[18px] w-6 animate-pulse rounded-full bg-slate-200"></span>
+            <span v-else-if="loadingCounts && !tab.disabled" class="h-[18px] w-6 animate-pulse rounded-full bg-slate-200"></span>
           </button>
         </div>
 
@@ -72,10 +72,21 @@
 
           <SelectDropdown
             v-model="draftRole"
-            class="w-full sm:w-[220px]"
+            class="w-full sm:w-[200px]"
             icon="shield"
             placeholder="Semua Peran"
             :options="roleItems"
+          />
+
+          <!-- Belum ada filter status di GET /api/users (akun nonaktif = soft delete, tidak ikut terdaftar) -->
+          <SelectDropdown
+            model-value=""
+            class="w-full sm:w-[200px]"
+            icon="circle-check"
+            placeholder="Semua Status"
+            :options="statusItems"
+            disabled
+            title="Belum tersedia: API belum menyediakan filter status akun"
           />
 
           <button
@@ -106,9 +117,12 @@
                 <span class="h-2.5 w-44 max-w-full animate-pulse rounded bg-slate-100"></span>
               </div>
             </div>
-            <span class="hidden h-3 w-[140px] animate-pulse rounded bg-slate-200 sm:block"></span>
-            <span class="hidden h-6 w-[90px] animate-pulse rounded-full bg-slate-100 sm:block"></span>
-            <div class="flex shrink-0 justify-end gap-2 sm:w-[140px]">
+            <!-- Kolom mengikuti header & baris asli: Username 140, Peran 90, Login Terakhir 140, Status 100, Aksi 140 -->
+            <div class="hidden w-[140px] sm:block"><span class="block h-3 w-24 animate-pulse rounded bg-slate-200"></span></div>
+            <div class="hidden w-[90px] sm:block"><span class="block h-6 w-[70px] animate-pulse rounded-full bg-slate-100"></span></div>
+            <div class="hidden w-[140px] sm:block"><span class="block h-3 w-28 animate-pulse rounded bg-slate-200"></span></div>
+            <div class="hidden w-[100px] sm:block"><span class="block h-6 w-16 animate-pulse rounded-full bg-slate-100"></span></div>
+            <div class="flex shrink-0 justify-end gap-2 sm:w-[140px] sm:gap-2.5">
               <span v-for="b in 2" :key="b" class="h-10 w-10 animate-pulse rounded-xl bg-slate-100 max-sm:last:hidden"></span>
             </div>
           </div>
@@ -153,6 +167,20 @@
               </span>
             </div>
 
+            <div class="flex items-center justify-between gap-3 border-t border-slate-200 py-2.5 sm:hidden">
+              <span class="text-[10px] font-semibold uppercase tracking-[0.6px] text-slate-500">Login Terakhir</span>
+              <span class="truncate text-xs text-slate-600">{{ row.lastLogin }}</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 border-t border-slate-200 py-2.5 sm:hidden">
+              <span class="text-[10px] font-semibold uppercase tracking-[0.6px] text-slate-500">Status</span>
+              <span
+                :class="['inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', row.status.box]"
+              >
+                <span :class="['h-1.5 w-1.5 rounded-full', row.status.dot]" />
+                {{ row.status.label }}
+              </span>
+            </div>
+
             <span class="hidden w-[140px] truncate text-xs leading-[18px] text-slate-600 sm:block">{{ row.username }}</span>
 
             <div class="hidden w-[90px] sm:block">
@@ -161,6 +189,17 @@
               >
                 <span :class="['h-1.5 w-1.5 rounded-full', roleBadge[row.role].dot]" />
                 {{ roleBadge[row.role].label }}
+              </span>
+            </div>
+
+            <span class="hidden w-[140px] truncate text-xs leading-[18px] text-slate-600 sm:block">{{ row.lastLogin }}</span>
+
+            <div class="hidden w-[100px] sm:block">
+              <span
+                :class="['inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', row.status.box]"
+              >
+                <span :class="['h-1.5 w-1.5 rounded-full', row.status.dot]" />
+                {{ row.status.label }}
               </span>
             </div>
 
@@ -216,6 +255,7 @@ import api, { getErrorMessage } from '../../services/api'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { ROLE_MAP, ROLE_ID_BY_NAME } from '../../constants/roles'
+import { AKUN_STATUS, formatLoginTerakhir } from '../../utils/akun'
 import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
 import StatCard from '../../components/StatCard.vue'
@@ -234,6 +274,7 @@ const tabs = [
   { key: 'admin', label: 'Admin' },
   { key: 'guru', label: 'Guru' },
   { key: 'siswa', label: 'Siswa' },
+  { key: 'nonaktif', label: 'Nonaktif', disabled: true },
 ]
 
 const roleItems = [
@@ -243,10 +284,14 @@ const roleItems = [
   { value: 'siswa', label: 'Siswa' },
 ]
 
+const statusItems = [{ value: '', label: 'Semua Status' }]
+
 const columns = [
   { label: 'Pengguna', width: 'flex-1', align: '' },
   { label: 'Username', width: 'w-[140px]', align: '' },
   { label: 'Peran', width: 'w-[90px]', align: '' },
+  { label: 'Login Terakhir', width: 'w-[140px]', align: '' },
+  { label: 'Status', width: 'w-[100px]', align: '' },
   { label: 'Aksi', width: 'w-[140px]', align: 'text-right' },
 ]
 
@@ -306,6 +351,8 @@ function normalize(u) {
     username: u.username,
     role,
     sub,
+    lastLogin: formatLoginTerakhir(u.last_login_at),
+    status: AKUN_STATUS[u.status] ?? AKUN_STATUS.Aktif,
   }
 }
 

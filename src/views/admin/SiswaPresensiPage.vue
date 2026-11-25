@@ -24,27 +24,17 @@
     </PageHeader>
 
     <div class="flex flex-col gap-6">
-      <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
-        <div class="h-[86px] bg-blue-600"></div>
-        <div class="flex flex-col gap-3 px-4 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-6">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
-            <span class="-mt-10 flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-blue-600">
-              <AppIcon name="user" class="h-10 w-10" />
-            </span>
-            <div class="pb-1">
-              <h2 class="text-xl font-bold leading-7 tracking-[-0.02em] text-slate-900">{{ siswa?.user?.name ?? '…' }}</h2>
-              <p class="text-sm leading-5 text-slate-600">{{ subline }}</p>
-            </div>
-          </div>
+      <ProfileSummary :name="siswa?.user?.name" :subline="subline">
+        <template #badge>
           <span
             v-if="rekap.persen != null"
-            class="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-[3px] text-xs font-semibold leading-4 text-emerald-700"
+            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-[3px] text-xs font-semibold leading-4 text-emerald-700"
           >
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-700" />
             Kehadiran {{ rekap.persen }}%
           </span>
-        </div>
-      </section>
+        </template>
+      </ProfileSummary>
 
       <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
         <CardHeader
@@ -258,6 +248,7 @@ import {
 import { fotoUrl } from '../../utils/presensi'
 import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
+import ProfileSummary from '../../components/ProfileSummary.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import SkeletonRows from '../../components/SkeletonRows.vue'
 import DatePicker from '../../components/DatePicker.vue'

@@ -72,6 +72,18 @@ const routes = [
         props: true,
       },
       {
+        path: 'master-data/siswa/:id/jurnal',
+        name: 'siswa-jurnal',
+        component: () => import('../views/admin/SiswaJurnalPage.vue'),
+        props: true,
+      },
+      {
+        path: 'master-data/siswa/:id/penilaian',
+        name: 'siswa-penilaian',
+        component: () => import('../views/admin/SiswaPenilaianPage.vue'),
+        props: true,
+      },
+      {
         path: 'data-master/perusahaan/tambah',
         name: 'perusahaan-tambah',
         component: () => import('../views/admin/PerusahaanFormPage.vue'),
@@ -333,6 +345,17 @@ const routes = [
         path: 'rekap-presensi-jurnal',
         name: 'guru-rekap-presensi-jurnal',
         component: () => import('../views/guru/RekapPresensiJurnalPage.vue'),
+      },
+      {
+        path: 'siswa-bimbingan',
+        name: 'guru-siswa-bimbingan',
+        component: () => import('../views/guru/SiswaBimbinganView.vue'),
+      },
+      {
+        path: 'siswa-bimbingan/:id',
+        name: 'guru-siswa-bimbingan-detail',
+        component: () => import('../views/guru/SiswaBimbinganDetailPage.vue'),
+        props: true,
       },
     ],
   },

@@ -153,7 +153,7 @@ const STATUS = {
 
 const columns = [
   { key: 'name', label: 'Guru' },
-  { key: 'prodi', label: 'Program Studi', width: 'w-[186px]', cellClass: 'truncate' },
+  { key: 'prodi', label: 'Program Studi', width: 'w-[220px] 2xl:w-[300px]', cellClass: 'whitespace-normal break-words' },
   { key: 'beban', label: 'Beban Bimbingan', width: 'w-[166px]' },
   { key: 'perusahaan', label: 'Perusahaan', width: 'w-[116px]', cellClass: 'whitespace-nowrap' },
   { key: 'status', label: 'Status', width: 'w-[106px]', sortValue: (r) => STATUS[r.status].label },

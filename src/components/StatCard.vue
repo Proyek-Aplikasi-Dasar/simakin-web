@@ -1,7 +1,11 @@
 <template>
   <div
     data-stat-card
-    class="flex min-w-0 flex-col gap-2 rounded-2xl border border-slate-100 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.05)] sm:gap-4 sm:p-5"
+    :aria-disabled="disabled || undefined"
+    :class="[
+      'flex min-w-0 flex-col gap-2 rounded-2xl border border-slate-100 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.05)] sm:gap-4 sm:p-5',
+      disabled && 'cursor-not-allowed opacity-60',
+    ]"
   >
     <span :class="['flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11', tones[tone]]">
       <AppIcon :name="icon" class="h-5 w-5" />
@@ -11,8 +15,8 @@
       <p class="text-xs font-medium leading-[18px] text-slate-600">{{ label }}</p>
 
       <template v-if="showSkeleton">
-        <span class="my-1.5 block h-[26px] w-20 animate-pulse rounded-md bg-slate-200"></span>
-        <span class="block h-2.5 w-32 animate-pulse rounded bg-slate-100"></span>
+        <span class="my-0.5 block h-7 w-20 animate-pulse rounded-md bg-slate-200 sm:my-1.5 sm:h-[26px]"></span>
+        <span class="my-0.5 block h-2.5 w-32 animate-pulse rounded bg-slate-100"></span>
       </template>
       <template v-else>
         <p class="text-2xl font-bold leading-8 tracking-[-0.02em] text-slate-900 sm:text-[30px] sm:leading-[38px]">
@@ -36,6 +40,7 @@ const props = defineProps({
   icon: { type: String, required: true },
   tone: { type: String, default: 'blue' },
   loading: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
 })
 
 const hasValue = computed(() => props.value !== null && props.value !== undefined)

@@ -19,6 +19,16 @@
     </PageHeader>
 
     <PageSkeleton v-if="loading" />
+    <div v-else-if="notFound" class="flex flex-col items-center gap-3 py-16 text-center">
+      <p class="text-sm font-semibold text-slate-900">Data tidak ditemukan</p>
+      <p class="text-xs text-slate-500">Pengajuan dengan ID ini tidak ada atau sudah dihapus.</p>
+      <router-link
+        :to="backTo"
+        class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold hover:bg-slate-50"
+      >
+        Kembali ke Pengajuan PKL
+      </router-link>
+    </div>
     <p v-else-if="loadError" class="rounded-lg bg-red-50 p-3 text-xs text-red-600">{{ loadError }}</p>
 
     <div v-else class="flex flex-col gap-6">
@@ -38,7 +48,7 @@
 
           <span
             :class="[
-              'inline-flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4',
+              'inline-flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4 sm:mb-1 sm:self-end',
               status.box,
             ]"
           >
@@ -61,9 +71,7 @@
             <InfoItem
               icon="clipboard-list"
               label="Dipilih Dari"
-              value=""
-              hint="Belum tersedia di BE"
-              disabled
+              :value="sumberPilihanLabel(data.sumber_pilihan)"
             />
           </div>
         </FormCard>
@@ -95,6 +103,10 @@
                 </span>
               </label>
             </div>
+
+            <p v-if="errors.keputusan" class="-mt-3 text-xs text-red-600" role="alert">
+              {{ errors.keputusan }}
+            </p>
 
             <FormField
               id="guru"
@@ -168,7 +180,7 @@ import { useRouter } from 'vue-router'
 import api, { getErrorMessage } from '../../services/api'
 import { useToastStore } from '../../stores/toast'
 import { fetchAllPages, formatDate } from '../../utils/siswa'
-import { PENGAJUAN_STATUS, formatWaktu } from '../../utils/pengajuan'
+import { PENGAJUAN_STATUS, formatWaktu, sumberPilihanLabel } from '../../utils/pengajuan'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
 import FormField from '../../components/FormField.vue'
@@ -186,6 +198,7 @@ const backTo = '/admin/pengajuan-pkl'
 
 const loading = ref(true)
 const loadError = ref('')
+const notFound = ref(false)
 const data = ref({})
 const siswa = ref({})
 const perusahaan = ref({})
@@ -193,7 +206,7 @@ const gelombang = ref(null)
 const lokasiList = ref([])
 const guruList = ref([])
 
-const decision = ref('approve')
+const decision = ref('')
 const guruId = ref('')
 const alasan = ref('')
 const catatan = ref('')
@@ -205,7 +218,7 @@ const teks = computed({
   },
 })
 const saving = ref(false)
-const errors = reactive({ guru: '', alasan: '' })
+const errors = reactive({ keputusan: '', guru: '', alasan: '' })
 
 const decisionOptions = [
   { value: 'approve', label: 'Terima pengajuan' },
@@ -257,6 +270,7 @@ const guruTerpilih = computed(() => {
 })
 
 watch(decision, () => {
+  errors.keputusan = ''
   errors.guru = ''
   errors.alasan = ''
 })
@@ -268,8 +282,11 @@ async function load() {
     const res = await api.get(`/api/pengajuan-pkl/${props.id}`)
     data.value = res.data.data
   } catch (err) {
-    loadError.value =
-      err.response?.status === 404 ? 'Pengajuan tidak ditemukan.' : getErrorMessage(err, 'Gagal memuat data.')
+    if (err.response?.status === 404) {
+      notFound.value = true
+    } else {
+      loadError.value = getErrorMessage(err, 'Gagal memuat data.')
+    }
     loading.value = false
     return
   }
@@ -297,8 +314,14 @@ async function load() {
 async function submit() {
   if (saving.value) return
 
+  errors.keputusan = ''
   errors.guru = ''
   errors.alasan = ''
+
+  if (!decision.value) {
+    errors.keputusan = 'Pilih keputusan terlebih dahulu.'
+    return
+  }
 
   if (decision.value === 'reject' && !alasan.value.trim()) {
     errors.alasan = 'Alasan penolakan wajib diisi.'

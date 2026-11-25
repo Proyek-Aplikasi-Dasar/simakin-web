@@ -31,32 +31,34 @@
 
     <div v-else class="flex flex-col gap-6">
       <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
-        <div class="h-[86px] bg-blue-600"></div>
+        <div class="relative h-14 overflow-hidden bg-blue-600">
+          <span aria-hidden="true" class="absolute -right-4 -top-24 h-52 w-52 rounded-full bg-blue-700"></span>
+        </div>
         <div class="flex flex-col gap-3 px-4 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-6">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
-            <span class="-mt-10 flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-blue-600">
-              <AppIcon name="user" class="h-10 w-10" />
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6">
+            <span class="relative -mt-7 flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-blue-600">
+              <AppIcon name="user" class="h-9 w-9" />
             </span>
-            <div class="flex flex-col gap-1 pb-1">
+            <div class="flex flex-col gap-1 sm:pt-3">
               <h2 class="text-xl font-bold leading-7 text-slate-900">{{ guru.user?.name ?? '—' }}</h2>
               <p class="text-xs text-slate-500">NIP {{ guru.nip }} · Guru Pembimbing</p>
             </div>
           </div>
           <span
             :class="[
-              'inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4',
-              aktif.length ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-yellow-200 bg-yellow-50 text-yellow-700',
+              'inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4 sm:self-auto',
+              badge.box,
             ]"
           >
-            <span :class="['h-1.5 w-1.5 rounded-full', aktif.length ? 'bg-emerald-700' : 'bg-yellow-700']" />
-            {{ aktif.length ? 'Aktif Membimbing' : 'Belum Ada Siswa' }}
+            <span :class="['h-1.5 w-1.5 rounded-full', badge.dot]" />
+            {{ badge.label }}
           </span>
         </div>
-        <div class="grid grid-cols-1 gap-5 border-t border-slate-100 px-4 py-5 sm:px-6 md:grid-cols-3">
+        <div class="grid grid-cols-1 gap-5 border-t border-slate-100 px-4 py-5 sm:px-6 md:grid-cols-2 xl:grid-cols-4">
+          <InfoItem icon="mail" label="Email" :value="guru.user?.email" />
           <InfoItem icon="smartphone" label="Nomor Telepon" :value="guru.telp" />
           <InfoItem icon="building" label="Program Studi" :value="prodi" />
-          <InfoItem icon="key-round" label="Akun" :value="guru.user?.username" />
-          <InfoItem v-if="guru.alamat" class="md:col-span-3" icon="pin" label="Alamat" :value="guru.alamat" />
+          <InfoItem icon="user" label="Akun" :value="guru.user?.username" />
         </div>
       </section>
 
@@ -146,7 +148,7 @@
           :total="rows.length"
           :from="from"
           :to="to"
-          item-label="penempatan"
+          item-label="siswa"
         />
       </section>
     </div>
@@ -209,6 +211,15 @@ const lepasing = ref(false)
 
 const aktif = computed(() => lokasi.value.filter((l) => l.status === 'active'))
 
+const badge = computed(() => {
+  if (guru.value.is_active === false) {
+    return { label: 'Nonaktif', box: 'border-red-200 bg-red-50 text-red-700', dot: 'bg-red-700' }
+  }
+  return aktif.value.length
+    ? { label: 'Aktif Membimbing', box: 'border-emerald-200 bg-emerald-50 text-emerald-700', dot: 'bg-emerald-700' }
+    : { label: 'Belum Ada Siswa', box: 'border-yellow-200 bg-yellow-50 text-yellow-700', dot: 'bg-yellow-700' }
+})
+
 function persenOf(siswaId) {
   const r = rekap.value.get(siswaId)
   if (!r) return null
@@ -270,14 +281,16 @@ const stats = computed(() => [
     icon: 'book-check',
     tone: 'green',
     value: null,
-    emptyHint: 'PAD 2',
+    disabled: true,
+    emptyHint: 'Belum tersedia (PAD 2)',
   },
   {
     label: 'Belum Mengisi Hari Ini',
     icon: 'hourglass',
     tone: 'amber',
     value: null,
-    emptyHint: 'PAD 2',
+    disabled: true,
+    emptyHint: 'Belum tersedia (PAD 2)',
   },
 ])
 

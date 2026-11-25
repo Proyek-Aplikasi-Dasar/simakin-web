@@ -3,7 +3,7 @@
     <PageHeader
       :breadcrumb="[{ label: 'Siswa PKL', to: backTo }, { label: pageTitle }]"
       :title="pageTitle"
-      subtitle="Data pokok siswa, orang tua / wali, akademik, dan akun login."
+      subtitle="Data pokok siswa, orang tua / wali, akademik, dan alokasi PKL."
     >
       <router-link
         :to="backTo"
@@ -14,6 +14,15 @@
       </router-link>
     </PageHeader>
 
+    <div
+      v-if="dirty && !loadingData && !loadError"
+      role="status"
+      class="mb-6 flex items-center gap-3 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm font-medium leading-5 text-yellow-800"
+    >
+      <AppIcon name="alert" class="h-5 w-5 shrink-0 text-yellow-700" />
+      Ada perubahan yang belum disimpan. Klik Simpan sebelum pindah halaman.
+    </div>
+
     <PageSkeleton v-if="loadingData" />
     <div v-else-if="loadError" class="flex flex-col items-center gap-3 py-16 text-center">
       <p class="text-sm text-red-600">{{ loadError }}</p>
@@ -22,36 +31,27 @@
       </router-link>
     </div>
 
-    <form v-else class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]" novalidate @submit.prevent="submit">
+    <form v-else class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]" novalidate @submit.prevent="submit">
       <div class="flex flex-col gap-6">
         <FormCard title="Data Pribadi" description="Sama dengan data yang dilengkapi siswa di aplikasi.">
           <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
             <FormField id="name" v-model="form.name" label="Nama Lengkap" placeholder="Masukkan nama lengkap" :error="err('name')" @blur="touch('name')" />
-            <FormField id="nis" v-model="form.nis" label="NIS" placeholder="Masukkan NIS" :error="errorOf('nis') || fieldErrors.username || ''" @blur="touch('nis')" />
             <FormField
-              id="nisn"
-              v-model="form.nisn"
-              inputmode="numeric"
-              label="NISN"
-              placeholder="Masukkan NISN (opsional)"
-              :maxlength="20"
-              :error="err('nisn')"
+              id="nis"
+              v-model="nisNisn"
+              label="NIS / NISN"
+              placeholder="Contoh: 20210041 / 0061234567"
+              :maxlength="41"
+              :error="errorOf('nis') || fieldErrors.username || err('nisn')"
+              @blur="touch('nis')"
             />
             <FormField
-              id="tempat_lahir"
-              v-model="form.tempat_lahir"
-              label="Tempat Lahir"
-              placeholder="Contoh: Magelang"
-              :maxlength="100"
-              :error="err('tempat_lahir')"
-            />
-            <FormField
-              id="tanggal_lahir"
-              v-model="form.tanggal_lahir"
-              type="date"
-              label="Tanggal Lahir"
-              :max="today"
-              :error="err('tanggal_lahir')"
+              id="ttl"
+              v-model="ttlText"
+              label="Tempat, Tanggal Lahir"
+              placeholder="Contoh: Magelang, 14 Mei 2008"
+              :error="ttlError || err('tempat_lahir') || err('tanggal_lahir')"
+              @blur="ttlTouched = true"
             />
             <FormField
               id="jenis_kelamin"
@@ -86,6 +86,35 @@
               />
             </div>
           </div>
+        </FormCard>
+
+        <FormCard title="Data Akademik">
+          <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <FormField id="kelas" v-model="form.kelas" label="Kelas" placeholder="Contoh: XII RPL 1" :error="err('kelas')" />
+            <FormField
+              id="jurusan_id"
+              v-model="form.jurusan_id"
+              label="Program Studi"
+              placeholder="Pilih program studi"
+              :options="jurusanOptions"
+              :error="err('jurusan_id')"
+            />
+            <FormField
+              id="tahun_ajaran"
+              v-model="form.tahun_ajaran"
+              label="Tahun Ajaran"
+              placeholder="Pilih tahun ajaran"
+              :options="tahunAjaranOptions"
+            />
+            <FormField
+              id="gelombang_id"
+              v-model="form.gelombang_id"
+              label="Gelombang PKL"
+              placeholder="Pilih gelombang"
+              :options="gelombangOptions"
+              :error="err('gelombang_id')"
+            />
+          </div>
 
           <template #footer>
             <router-link :to="backTo" class="px-3 text-sm font-semibold text-blue-600">Batal</router-link>
@@ -95,7 +124,7 @@
               class="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <AppIcon name="save" class="h-4 w-4" />
-              {{ saving ? 'Menyimpan…' : isEdit ? 'Simpan Perubahan' : 'Simpan Data Siswa' }}
+              {{ saving ? 'Menyimpan…' : 'Simpan Data Siswa' }}
             </button>
           </template>
         </FormCard>
@@ -106,41 +135,23 @@
           <div class="flex flex-col gap-5">
             <FormField id="perusahaan_id" v-model="form.perusahaan_id" label="Tempat PKL" placeholder="Pilih tempat PKL" searchable :options="perusahaanOptions" />
             <FormField id="guru_id" v-model="form.guru_id" label="Guru Pembimbing" placeholder="Pilih guru pembimbing" searchable :options="guruOptions" />
-            <FormField id="periode_id" v-model="form.periode_id" label="Periode" placeholder="Pilih periode" :options="periodeOptions" :error="placeError" />
-          </div>
-        </FormCard>
-
-        <FormCard title="Akademik" description="Kelas, jurusan, dan gelombang siswa.">
-          <div class="flex flex-col gap-5">
-            <FormField id="kelas" v-model="form.kelas" label="Kelas" placeholder="Contoh: XII RPL 1" :error="err('kelas')" />
             <FormField
-              id="jurusan_id"
-              v-model="form.jurusan_id"
-              label="Jurusan"
-              placeholder="Pilih jurusan"
-              :options="jurusanOptions"
-              :error="err('jurusan_id')"
-            />
-            <FormField
-              id="gelombang_id"
-              v-model="form.gelombang_id"
-              label="Gelombang PKL"
-              placeholder="Pilih gelombang"
-              :options="gelombangOptions"
-              :error="err('gelombang_id')"
-            />
-            <SwitchRow
-              v-model="form.is_active"
-              label="Status aktif"
-              hint="Siswa nonaktif tidak muncul dalam daftar penempatan baru."
+              id="periode"
+              :model-value="periodeText"
+              readonly
+              label="Periode"
+              placeholder="Otomatis dari Gelombang PKL"
+              :error="placeError"
             />
           </div>
         </FormCard>
 
-        <FormCard title="Akun Siswa" description="Username login siswa selalu sama dengan NIS.">
+        <FormCard title="Akun Siswa" :description="isEdit ? '' : 'Username login siswa selalu sama dengan NIS.'">
           <div class="-my-3">
             <SwitchRow v-if="!isEdit" v-model="form.akun_otomatis" label="Buat akun otomatis" hint="Username dan password awal memakai NIS." />
-            <SwitchRow :model-value="false" disabled label="Wajib ganti password" hint="Belum tersedia di sistem." />
+            <div :class="isEdit && 'border-b border-slate-100'" title="Belum tersedia di sistem.">
+              <SwitchRow :model-value="false" disabled label="Wajib ganti password" hint="Saat login pertama kali." />
+            </div>
           </div>
 
           <button
@@ -148,10 +159,10 @@
             type="button"
             :disabled="!canReset"
             :title="canReset ? '' : 'NIS minimal 8 karakter agar bisa dijadikan kata sandi.'"
-            class="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            class="mt-4 flex h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
             @click="showReset = true"
           >
-            <AppIcon name="key-round" class="h-4 w-4" />
+            <AppIcon name="history" class="h-4 w-4" />
             Reset Password ke NIS
           </button>
 
@@ -190,8 +201,8 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { reactive, ref, computed, watch, nextTick, onMounted } from 'vue'
+import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import api, { getErrorMessage } from '../../services/api'
 import { fetchAllPages, toIso, formatDate } from '../../utils/siswa'
 import { useToastStore } from '../../stores/toast'
@@ -236,22 +247,21 @@ const form = reactive({
   telp_ortu: '',
   alamat_ortu: '',
   jurusan_id: '',
+  tahun_ajaran: '', 
   gelombang_id: '',
   perusahaan_id: '',
   guru_id: 'none',
-  periode_id: '',
   akun_otomatis: true,
   password: '',
   password_confirmation: '',
 })
 
-const today = toIso(new Date()) 
+const today = toIso(new Date())
 const toast = useToastStore()
 const jurusanOptions = ref([])
-const gelombangOptions = ref([])
+const gelombangList = ref([])
 const perusahaanOptions = ref([])
 const guruOptions = ref([])
-const periodeOptions = ref([])
 const placeError = ref('')
 const lokasiAktif = ref(null)
 const userId = ref(null)
@@ -293,6 +303,123 @@ const showPassword = computed(() => !isEdit && !form.akun_otomatis)
 const text = (v) => (v ?? '').toString().trim() || null
 const num = (v) => (v ? Number(v) : null)
 
+const nisNisn = ref('')
+watch(nisNisn, (v) => {
+  const i = v.indexOf('/')
+  form.nis = (i === -1 ? v : v.slice(0, i)).trim()
+  form.nisn = i === -1 ? '' : v.slice(i + 1).trim()
+})
+
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const pad = (n) => String(n).padStart(2, '0')
+
+function parseTanggal(str) {
+  const s = str.trim().toLowerCase()
+  let d, mo, y
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+  if (m) {
+    y = +m[1]
+    mo = +m[2]
+    d = +m[3]
+  } else if ((m = s.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/))) {
+    d = +m[1]
+    mo = +m[2]
+    y = +m[3]
+  } else if ((m = s.match(/^(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})$/))) {
+    d = +m[1]
+    y = +m[3]
+    const nama = m[2]
+    const idx = BULAN.findIndex((b) => {
+      const kecil = b.toLowerCase()
+      return kecil === nama || (nama.length === 3 && kecil.startsWith(nama))
+    })
+    mo = idx + 1
+  } else {
+    return null
+  }
+  if (!mo) return null
+  const dt = new Date(y, mo - 1, d)
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null
+  return `${y}-${pad(mo)}-${pad(d)}`
+}
+
+function parseTtl(value) {
+  const t = value.trim()
+  if (!t) return { tempat: '', tanggal: '', error: '' }
+
+  const i = t.lastIndexOf(',')
+  if (i === -1) return { tempat: t, tanggal: '', error: '' }
+
+  const tempat = t.slice(0, i).trim()
+  const tgl = t.slice(i + 1).trim()
+  if (!tgl) return { tempat, tanggal: '', error: '' }
+
+  const iso = parseTanggal(tgl)
+  if (!iso) return { tempat, tanggal: '', error: 'Format tanggal tidak dikenali. Contoh: Magelang, 14 Mei 2008.' }
+  if (iso > today) return { tempat, tanggal: '', error: 'Tanggal lahir tidak boleh melebihi hari ini.' }
+  if (tempat.length > 100) return { tempat, tanggal: iso, error: 'Tempat lahir maksimal 100 karakter.' }
+  return { tempat, tanggal: iso, error: '' }
+}
+
+function formatTtl(tempat, iso) {
+  const [y, m, d] = String(iso ?? '').slice(0, 10).split('-').map(Number)
+  const tanggal = y && m && d ? `${d} ${BULAN[m - 1]} ${y}` : ''
+  return [tempat, tanggal].filter(Boolean).join(', ')
+}
+
+const ttlText = ref('')
+const ttlTouched = ref(false)
+const ttlError = computed(() => (ttlTouched.value ? parseTtl(ttlText.value).error : ''))
+watch(ttlText, (v) => {
+  const { tempat, tanggal } = parseTtl(v)
+  form.tempat_lahir = tempat
+  form.tanggal_lahir = tanggal
+})
+
+// ---- Tahun ajaran -> gelombang ----
+const tahunAjaranOptions = computed(() =>
+  [...new Set(gelombangList.value.map((x) => x.tahun_ajaran).filter(Boolean))]
+    .sort()
+    .reverse()
+    .map((v) => ({ value: v, label: v }))
+)
+const gelombangOptions = computed(() =>
+  gelombangList.value
+    .filter((x) => !form.tahun_ajaran || x.tahun_ajaran === form.tahun_ajaran)
+    .map((x) => ({ value: String(x.id), label: form.tahun_ajaran ? x.nama : `${x.nama} · ${x.tahun_ajaran}` }))
+)
+const gelombangTerpilih = computed(() => gelombangList.value.find((x) => String(x.id) === String(form.gelombang_id)))
+
+watch(
+  () => form.tahun_ajaran,
+  (ta) => {
+    const g = gelombangTerpilih.value
+    if (ta && g && g.tahun_ajaran !== ta) form.gelombang_id = ''
+  }
+)
+watch(
+  () => form.gelombang_id,
+  () => {
+    const g = gelombangTerpilih.value
+    if (g && g.tahun_ajaran && form.tahun_ajaran !== g.tahun_ajaran) form.tahun_ajaran = g.tahun_ajaran
+  }
+)
+
+const periodeText = computed(() => {
+  const g = gelombangTerpilih.value
+  return g ? `${formatDate(g.praktik_mulai)} – ${formatDate(g.praktik_selesai)}` : ''
+})
+
+const snapshot = () => JSON.stringify([form, nisNisn.value, ttlText.value])
+const initialSnapshot = ref('')
+const dirty = computed(() => initialSnapshot.value !== '' && snapshot() !== initialSnapshot.value)
+
+let leaving = false
+onBeforeRouteLeave(() => {
+  if (leaving || !dirty.value) return
+  if (!window.confirm('Ada perubahan yang belum disimpan. Tetap pindah halaman?')) return false
+})
+
 async function loadOptions() {
   const [j, g, p, gr] = await Promise.allSettled([
     fetchAllPages('/api/jurusan'),
@@ -301,13 +428,8 @@ async function loadOptions() {
     fetchAllPages('/api/guru'),
   ])
   const ok = (r) => (r.status === 'fulfilled' ? r.value : [])
-  const gel = ok(g)
-  jurusanOptions.value = ok(j).map((x) => ({ value: String(x.id), label: x.kode ? `${x.kode} — ${x.nama}` : x.nama }))
-  gelombangOptions.value = gel.map((x) => ({ value: String(x.id), label: `${x.nama} · ${x.tahun_ajaran}` }))
-  periodeOptions.value = gel.map((x) => ({
-    value: String(x.id),
-    label: `${x.nama} · ${formatDate(x.praktik_mulai)} – ${formatDate(x.praktik_selesai)}`,
-  }))
+  jurusanOptions.value = ok(j).map((x) => ({ value: String(x.id), label: x.nama }))
+  gelombangList.value = ok(g)
   perusahaanOptions.value = ok(p).map((x) => ({ value: String(x.id), label: x.nama }))
   guruOptions.value = [
     { value: 'none', label: 'Belum ditentukan' },
@@ -321,10 +443,6 @@ async function loadSiswa() {
     const s = data.data
     Object.assign(form, {
       name: s.user?.name ?? '',
-      nis: s.nis ?? '',
-      nisn: s.nisn ?? '',
-      tempat_lahir: s.tempat_lahir ?? '',
-      tanggal_lahir: s.tanggal_lahir ? String(s.tanggal_lahir).slice(0, 10) : '',
       is_active: s.is_active == null ? true : !!s.is_active,
       kelas: s.kelas ?? '',
       jenis_kelamin: s.jenis_kelamin ?? '',
@@ -335,8 +453,11 @@ async function loadSiswa() {
       telp_ortu: s.telp_ortu ?? '',
       alamat_ortu: s.alamat_ortu ?? '',
       jurusan_id: s.jurusan?.id ? String(s.jurusan.id) : '',
+      tahun_ajaran: s.gelombang?.tahun_ajaran ?? '',
       gelombang_id: s.gelombang?.id ? String(s.gelombang.id) : '',
     })
+    nisNisn.value = [s.nis, s.nisn].filter(Boolean).join(' / ')
+    ttlText.value = formatTtl(s.tempat_lahir, s.tanggal_lahir)
     userId.value = s.user?.id ?? null
     nisAsli.value = s.nis ?? ''
     try {
@@ -346,7 +467,10 @@ async function loadSiswa() {
         lokasiAktif.value = aktif
         form.perusahaan_id = aktif.perusahaan ? String(aktif.perusahaan.id) : ''
         form.guru_id = aktif.guru ? String(aktif.guru.id) : 'none'
-        form.periode_id = aktif.gelombang ? String(aktif.gelombang.id) : ''
+        if (!form.gelombang_id && aktif.gelombang) {
+          form.gelombang_id = String(aktif.gelombang.id)
+          form.tahun_ajaran = aktif.gelombang.tahun_ajaran ?? ''
+        }
       }
     } catch {
     }
@@ -358,7 +482,11 @@ async function loadSiswa() {
 }
 
 async function submit() {
-  if (saving.value || !validate()) return
+  if (saving.value) return
+
+  ttlTouched.value = true
+  const valid = validate()
+  if (!valid || parseTtl(ttlText.value).error) return
 
   const nis = form.nis.trim()
   const values = {
@@ -390,14 +518,15 @@ async function submit() {
   }
 
   placeError.value = ''
-  if (form.perusahaan_id && !(form.periode_id || form.gelombang_id)) {
-    placeError.value = 'Pilih periode untuk penempatan.'
+  if (form.perusahaan_id && !form.gelombang_id) {
+    placeError.value = 'Pilih Gelombang PKL di Data Akademik untuk menentukan periode.'
     return
   }
 
   const ok = await save({ mode: isEdit ? 'edit' : 'create', row: { id: props.id }, values })
   if (!ok) return
   if (form.perusahaan_id) await simpanPenempatan(nis)
+  leaving = true
   router.push(backTo)
 }
 
@@ -410,7 +539,7 @@ async function simpanPenempatan(nis) {
   const payload = {
     perusahaan_id: Number(form.perusahaan_id),
     guru_id: form.guru_id === 'none' ? null : Number(form.guru_id),
-    gelombang_id: Number(form.periode_id || form.gelombang_id),
+    gelombang_id: Number(form.gelombang_id),
   }
   try {
     if (lokasiAktif.value) {
@@ -449,5 +578,7 @@ async function resetPassword() {
 onMounted(async () => {
   await loadOptions()
   if (isEdit) await loadSiswa()
+  await nextTick()
+  initialSnapshot.value = snapshot()
 })
 </script>

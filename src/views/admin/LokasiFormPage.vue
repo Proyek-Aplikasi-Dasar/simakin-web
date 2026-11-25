@@ -66,16 +66,15 @@
               :error="fieldErrors.guru_id || ''"
             />
 
-            <div>
-              <label class="mb-1.5 block text-xs font-semibold leading-4 text-slate-900">Pembimbing Industri</label>
-              <input
-                :value="perusahaan?.pembimbing_industri ?? ''"
-                readonly
-                title="Terisi otomatis dari data perusahaan. Ubah lewat Edit Perusahaan."
-                placeholder="Masukkan pembimbing industri"
-                class="h-10 w-full cursor-default rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none placeholder:text-slate-400"
-              />
-            </div>
+            <FormField
+              id="pembimbing_industri"
+              v-model="form.pembimbing_industri"
+              label="Pembimbing Industri"
+              placeholder="Masukkan pembimbing industri"
+              :maxlength="255"
+              hint="Terisi otomatis dari data perusahaan, bisa diubah untuk penempatan ini."
+              :error="fieldErrors.pembimbing_industri || ''"
+            />
           </div>
 
           <FormField
@@ -110,24 +109,21 @@
           <div>
             <label class="mb-1.5 block text-xs font-semibold leading-4 text-slate-900">Titik Lokasi PKL</label>
             <div v-if="point" class="h-[200px]">
-              <MapView :key="form.perusahaan_id" :latitude="point.lat" :longitude="point.lng" />
+              <MapView :key="`${form.perusahaan_id}-${point.lat}-${point.lng}`" :latitude="point.lat" :longitude="point.lng" />
             </div>
             <div v-else class="flex h-[200px] items-center justify-center rounded-xl bg-slate-100 text-xs text-slate-500">
               {{ form.perusahaan_id ? 'Koordinat belum diisi untuk perusahaan ini' : 'Pilih perusahaan untuk melihat titik lokasi' }}
             </div>
           </div>
 
-          <div>
-            <label class="mb-1.5 block text-xs font-semibold leading-4 text-slate-900">Koordinat</label>
-            <input
-              :value="koordinatText"
-              readonly
-              title="Terisi otomatis dari data perusahaan."
-              placeholder="Masukkan koordinat"
-              class="h-10 w-full cursor-default rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none placeholder:text-slate-400"
-            />
-            <p class="mt-1 text-[11px] text-slate-500">Koordinat lokasi perusahaan di peta.</p>
-          </div>
+          <FormField
+            id="koordinat"
+            v-model="form.koordinat"
+            label="Koordinat"
+            placeholder="Contoh: -7.4797, 110.2177"
+            hint="Format: latitude, longitude. Terisi otomatis dari data perusahaan, bisa diubah untuk penempatan ini."
+            :error="local.koordinat || fieldErrors.latitude || fieldErrors.longitude || ''"
+          />
         </div>
 
         <template #footer>
@@ -203,7 +199,6 @@ const toast = useToastStore()
 const isEdit = !!props.id
 const pageTitle = isEdit ? 'Edit Penempatan' : 'Tambah Penempatan'
 const preselect = route.query.perusahaan_id ? String(route.query.perusahaan_id) : ''
-// Kembali ke halaman asal: dari detail lokasi (?from=detail) -> detail, selain itu -> daftar
 const LIST_PATH = '/admin/lokasi-penempatan'
 const fromDetail = route.query.from === 'detail'
 const backTo = ref(fromDetail && preselect ? `${LIST_PATH}/${preselect}` : LIST_PATH)
@@ -215,6 +210,8 @@ const form = reactive({
   gelombang_id: '',
   tanggal_mulai: '',
   tanggal_selesai: '',
+  pembimbing_industri: '',
+  koordinat: '',
 })
 const needGelombang = ref(false)
 const origSiswaId = ref('')
@@ -228,29 +225,42 @@ const saving = ref(false)
 const perusahaanHint = ref('Sisa kuota tampil setelah perusahaan dipilih.')
 
 const perusahaan = ref(null)
-// Semua penempatan di perusahaan yang sedang dipilih di form, sumber Ringkasan Siswa
 const penempatanPerusahaan = ref([])
 
 const local = reactive({})
 const fieldErrors = reactive({})
 
 let pseq = 0
+let prefilledFor = null
 
-const point = computed(() => {
+function formatKoordinat(lat, lng) {
+  if (lat == null || lat === '' || lng == null || lng === '') return ''
+  return `${Number(lat)}, ${Number(lng)}`
+}
+
+function parseKoordinat(text) {
+  const raw = String(text ?? '').trim()
+  if (!raw) return null
+  const m = /^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/.exec(raw)
+  if (!m) return false
+  const lat = Number(m[1])
+  const lng = Number(m[2])
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false
+  return { lat, lng }
+}
+
+const companyPoint = computed(() => {
   if (perusahaan.value?.latitude == null || perusahaan.value?.longitude == null) return null
   const lat = Number(perusahaan.value.latitude)
   const lng = Number(perusahaan.value.longitude)
   return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
 })
-const koordinatText = computed(() => (point.value ? `${point.value.lat}, ${point.value.lng}` : ''))
+const point = computed(() => parseKoordinat(form.koordinat) || companyPoint.value)
 
 const siswaMap = computed(() => new Map(siswaAll.value.map((s) => [String(s.id), s])))
 
-// Penempatan lain di perusahaan yang sama (mode edit), sumber dropdown untuk berpindah antar siswa
 const siblings = ref([])
 
-// Mode tambah: siswa yang belum ditempatkan.
-// Mode edit: hanya siswa yang sudah punya penempatan di perusahaan ini, dipakai untuk berpindah ke penempatan siswa lain.
 const siswaOptions = computed(() => {
   if (!isEdit) {
     return siswaAll.value
@@ -267,7 +277,6 @@ const siswaOptions = computed(() => {
   return opts
 })
 
-// Mode edit: memilih siswa lain = pindah ke form edit penempatan siswa itu (query seperti ?from=detail dipertahankan)
 function onPilihSiswa(value) {
   if (!isEdit) {
     form.siswa_id = value
@@ -283,8 +292,6 @@ const siswa = computed(() => {
   return s ? { nama: s.user?.name ?? '—', nis: s.nis, kelas: s.kelas } : null
 })
 
-// Ringkasan Siswa: semua siswa yang terdaftar (menunggu/aktif) di perusahaan yang dipilih, siswa yang sedang dipilih disorot.
-// Kelas diambil dari data siswa; kosong bila tidak ada.
 const daftarSiswa = computed(() => {
   const rows = penempatanPerusahaan.value
     .filter((l) => l.siswa?.id && MEMAKAI_KUOTA.includes(l.status))
@@ -296,7 +303,6 @@ const daftarSiswa = computed(() => {
       status: l.status,
       current: String(l.siswa.id) === String(form.siswa_id),
     }))
-  // Mode tambah: siswa yang dipilih belum punya penempatan di sini, tampilkan di atas sebagai calon
   if (!isEdit && siswa.value && !rows.some((r) => r.current)) {
     rows.unshift({ key: 'baru', nama: siswa.value.nama, nis: siswa.value.nis, kelas: siswa.value.kelas ?? '', status: null, current: true })
   }
@@ -337,6 +343,11 @@ async function loadPerusahaan() {
     if (mine !== pseq) return
     if (p.status !== 'fulfilled') return
     perusahaan.value = p.value.data.data
+    if (prefilledFor !== String(id)) {
+      prefilledFor = String(id)
+      form.pembimbing_industri = perusahaan.value.pembimbing_industri ?? perusahaan.value.pimpinan ?? ''
+      form.koordinat = formatKoordinat(perusahaan.value.latitude, perusahaan.value.longitude)
+    }
     if (l.status !== 'fulfilled') return
     penempatanPerusahaan.value = l.value
     const kuota = perusahaan.value.kuota
@@ -357,8 +368,6 @@ async function loadOptions() {
     fetchAllPages('/api/lokasi-pkl'),
   ])
   siswaAll.value = sis
-  // Siswa dianggap sudah ditempatkan bila punya penempatan selain dibatalkan (menunggu / aktif / selesai).
-  // BE hanya menolak yang berstatus aktif, jadi penempatan "menunggu" harus dicegah di sini.
   siswaPlaced.value = new Set(lokasi.filter((l) => l.siswa?.id && l.status !== 'cancelled').map((l) => l.siswa.id))
   options.perusahaan = p.map((x) => ({ value: String(x.id), label: x.nama }))
   options.guru = [
@@ -383,9 +392,11 @@ async function loadPenempatan() {
   form.gelombang_id = l.gelombang ? String(l.gelombang.id) : ''
   form.tanggal_mulai = l.tanggal_mulai ?? ''
   form.tanggal_selesai = l.tanggal_selesai ?? ''
+  form.pembimbing_industri = l.pembimbing_industri ?? ''
+  form.koordinat = formatKoordinat(l.latitude, l.longitude)
+  prefilledFor = form.perusahaan_id
   backTo.value = fromDetail && l.perusahaan ? `${LIST_PATH}/${l.perusahaan.id}` : LIST_PATH
 
-  // Daftar siswa di perusahaan ini hanya pelengkap dropdown; gagal memuat tidak boleh memblokir form
   try {
     siblings.value = l.perusahaan ? await fetchAllPages('/api/lokasi-pkl', { perusahaan_id: l.perusahaan.id }) : []
   } catch {
@@ -414,12 +425,21 @@ async function init() {
 
 onMounted(init)
 
-// Komponen yang sama dipakai ulang saat berpindah siswa lewat dropdown (hanya :id yang berubah): kosongkan form lalu muat ulang
 watch(
   () => props.id,
   (id, old) => {
     if (!isEdit || !id || id === old) return
-    Object.assign(form, { siswa_id: '', perusahaan_id: '', guru_id: '', gelombang_id: '', tanggal_mulai: '', tanggal_selesai: '' })
+    Object.assign(form, {
+      siswa_id: '',
+      perusahaan_id: '',
+      guru_id: '',
+      gelombang_id: '',
+      tanggal_mulai: '',
+      tanggal_selesai: '',
+      pembimbing_industri: '',
+      koordinat: '',
+    })
+    prefilledFor = null
     Object.keys(local).forEach((k) => delete local[k])
     Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k])
     needGelombang.value = false
@@ -439,6 +459,9 @@ function validate() {
   if (form.tanggal_mulai && form.tanggal_selesai && form.tanggal_selesai < form.tanggal_mulai) {
     local.tanggal_selesai = 'Tanggal selesai tidak boleh sebelum tanggal mulai.'
   }
+  if (parseKoordinat(form.koordinat) === false) {
+    local.koordinat = 'Format koordinat tidak valid. Gunakan "latitude, longitude" (mis. -7.4797, 110.2177).'
+  }
   return Object.keys(local).length === 0
 }
 
@@ -447,6 +470,7 @@ async function submit() {
   Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k])
   saving.value = true
 
+  const koordinat = parseKoordinat(form.koordinat)
   const payload = {
     siswa_id: Number(form.siswa_id),
     perusahaan_id: Number(form.perusahaan_id),
@@ -454,6 +478,9 @@ async function submit() {
     gelombang_id: Number(form.gelombang_id),
     tanggal_mulai: form.tanggal_mulai || null,
     tanggal_selesai: form.tanggal_selesai || null,
+    pembimbing_industri: form.pembimbing_industri.trim() || null,
+    latitude: koordinat ? koordinat.lat : null,
+    longitude: koordinat ? koordinat.lng : null,
   }
 
   try {

@@ -14,6 +14,17 @@
       </router-link>
 
       <button
+        v-if="activeTab.export"
+        type="button"
+        :disabled="exporting"
+        class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+        @click="exportExcel"
+      >
+        <AppIcon name="download" class="h-4 w-4" />
+        {{ exporting ? 'Mengunduh…' : 'Export Excel' }}
+      </button>
+
+      <button
         v-if="activeTab.bulk"
         type="button"
         class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold hover:bg-slate-50"
@@ -139,10 +150,14 @@ import AppIcon from '../../components/AppIcon.vue'
 import MasterTab from '../../components/MasterTab.vue'
 import BulkImportDialog from '../../components/BulkImportDialog.vue'
 import { useMasterResource } from '../../composables/useMasterResource'
+import { useToastStore } from '../../stores/toast'
+import { downloadExport, templateErrorMessage } from '../../utils/bulk'
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToastStore()
 const showBulk = ref(false)
+const exporting = ref(false)
 
 const toDate = (iso) => new Date(`${iso}T00:00:00`)
 const fmt = (date, withYear) =>
@@ -227,7 +242,14 @@ const perusahaanColumns = [
 ]
 
 const tabs = [
-  { key: 'jurusan', label: 'Program Studi', entity: 'Program Studi', resource: jurusan },
+  {
+    key: 'jurusan',
+    label: 'Program Studi',
+    entity: 'Program Studi',
+    resource: jurusan,
+    bulk: { endpoint: '/api/jurusan/bulk-upload', template: 'jurusan' },
+    export: { endpoint: '/api/jurusan/export', name: 'jurusan' },
+  },
   {
     key: 'kompetensi',
     label: 'Kompetensi KI/KD',
@@ -236,7 +258,14 @@ const tabs = [
     bulk: { endpoint: '/api/kompetensi/bulk-upload', template: 'kompetensi' },
   },
   { key: 'sikap', label: 'Soft Skill', entity: 'Soft Skill', resource: sikap },
-  { key: 'gelombang', label: 'Gelombang PKL', entity: 'Gelombang', resource: gelombang },
+  {
+    key: 'gelombang',
+    label: 'Gelombang PKL',
+    entity: 'Gelombang',
+    resource: gelombang,
+    bulk: { endpoint: '/api/gelombang/bulk-upload', template: 'gelombang' },
+    export: { endpoint: '/api/gelombang/export', name: 'gelombang' },
+  },
   {
     key: 'perusahaan',
     label: 'Perusahaan Mitra',
@@ -247,6 +276,19 @@ const tabs = [
 ]
 
 const activeTab = computed(() => tabs.find((t) => t.key === route.query.tab) ?? tabs[0])
+
+async function exportExcel() {
+  const target = activeTab.value.export
+  if (!target || exporting.value) return
+  exporting.value = true
+  try {
+    await downloadExport(target.endpoint, target.name)
+  } catch (err) {
+    toast.show(await templateErrorMessage(err), 'error')
+  } finally {
+    exporting.value = false
+  }
+}
 
 function selectTab(key) {
   showBulk.value = false

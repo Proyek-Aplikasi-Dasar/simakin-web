@@ -207,7 +207,7 @@ const menu = [
       },
       { label: 'Penilaian Bulanan', icon: 'chart' },
       { label: 'Nilai Akhir', icon: 'award' },
-      { label: 'Siswa Bimbingan', icon: 'users' },
+      { label: 'Siswa Bimbingan', icon: 'users', to: '/guru/siswa-bimbingan' },
       { label: 'Daftar Perusahaan', icon: 'building' },
     ],
   },

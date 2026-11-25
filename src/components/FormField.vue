@@ -4,7 +4,7 @@
       {{ label }}<span v-if="required" class="text-red-600" aria-hidden="true"> *</span>
     </label>
 
-    <div class="relative">
+    <div class="relative" :title="locked && lockedHint ? lockedHint : undefined">
       <SelectDropdown
         v-if="options"
         :id="fieldId"
@@ -42,7 +42,7 @@
         :rows="rows"
         :placeholder="placeholder"
         :disabled="disabled"
-        :readonly="readonly"
+        :readonly="readonly || locked"
         :maxlength="maxlength"
         :class="[base, 'py-2.5', borderClass]"
         @input="$emit('update:modelValue', $event.target.value)"
@@ -58,7 +58,7 @@
         :type="type"
         :placeholder="placeholder"
         :disabled="disabled"
-        :readonly="readonly"
+        :readonly="readonly || locked"
         :autocomplete="autocomplete"
         :inputmode="inputmode"
         :maxlength="maxlength"
@@ -101,6 +101,8 @@ const props = defineProps({
   rows: { type: Number, default: 4 },
   disabled: Boolean,
   readonly: Boolean,
+  locked: Boolean,
+  lockedHint: { type: String, default: '' },
   required: Boolean,
   autocomplete: { type: String, default: undefined },
   inputmode: { type: String, default: undefined },
@@ -122,8 +124,11 @@ const a11y = computed(() => ({
   'aria-describedby': props.error ? errorId.value : props.hint ? hintId.value : undefined,
 }))
 
-const base =
-  'w-full rounded-xl border bg-white px-3 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400'
+const base = computed(() =>
+  props.locked
+    ? 'w-full cursor-default rounded-xl border bg-slate-50 px-3 text-xs text-slate-500 outline-none'
+    : 'w-full rounded-xl border bg-white px-3 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400'
+)
 
 const borderClass = computed(() => (props.error ? 'border-red-500' : 'border-slate-200'))
 </script>
