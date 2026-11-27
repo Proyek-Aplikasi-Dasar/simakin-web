@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="show"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
     @click.self="close"
   >
     <form
@@ -87,7 +87,6 @@ const confirmation = ref('')
 const error = ref('')
 const saving = ref(false)
 
-// reset form tiap dialog dibuka
 watch(
   () => props.show,
   (open) => {

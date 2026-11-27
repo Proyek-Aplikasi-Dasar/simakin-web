@@ -14,15 +14,6 @@
         <AppIcon name="file-text" class="h-5 w-5 text-slate-600" />
         Export CSV
       </button>
-      <button
-        type="button"
-        :disabled="!filtered.length"
-        class="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold leading-5 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 print:hidden"
-        @click="cetak"
-      >
-        <AppIcon name="printer" class="h-5 w-5" />
-        Cetak Rekap
-      </button>
     </PageHeader>
 
     <div class="flex flex-col gap-6">
@@ -83,7 +74,7 @@
           v-model:page="page"
           :columns="columns"
           :rows="filtered"
-          :per-page="printing ? Math.max(filtered.length, 1) : PAGE_SIZE"
+          :per-page="PAGE_SIZE"
           :loading="loading"
           entity="siswa"
           actions-width="w-[80px]"
@@ -145,7 +136,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import api, { getErrorMessage } from '../../services/api'
 import { fetchAllPages, groupBySiswa, parseDate, toIso } from '../../utils/siswa'
 import PageHeader from '../../components/PageHeader.vue'
@@ -301,20 +292,8 @@ const stats = computed(() => {
   ]
 })
 
-const printing = ref(false)
-
 const persen = (val, total) => (total ? Math.min(100, Math.round((val / total) * 100)) : 0)
 const barColor = (p) => (p < AMBANG_BINA ? 'bg-red-700' : 'bg-emerald-700')
-
-async function cetak() {
-  const halaman = page.value
-  printing.value = true
-  page.value = 1
-  await nextTick()
-  window.print()
-  printing.value = false
-  page.value = halaman
-}
 
 function exportCsv() {
   const lines = [

@@ -183,6 +183,7 @@ import api, { getErrorMessage } from '../../services/api'
 import { fetchAllPages } from '../../utils/siswa'
 import { terisiOf, MEMAKAI_KUOTA, LOKASI_BADGE } from '../../utils/lokasi'
 import { useToastStore } from '../../stores/toast'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
 import FormField from '../../components/FormField.vue'
@@ -404,6 +405,8 @@ async function loadPenempatan() {
   }
 }
 
+const { markClean } = useUnsavedGuard(() => ({ ...form }), { save: persist })
+
 let optionsLoaded = false
 
 async function init() {
@@ -414,12 +417,13 @@ async function init() {
       optionsLoaded ? Promise.resolve() : loadOptions().then(() => (optionsLoaded = true)),
       isEdit ? loadPenempatan() : Promise.resolve(),
     ])
-    if (form.perusahaan_id && !perusahaan.value) loadPerusahaan()
+    if (form.perusahaan_id && !perusahaan.value) await loadPerusahaan()
   } catch (err) {
     loadError.value =
       err.response?.status === 404 ? 'Penempatan tidak ditemukan.' : getErrorMessage(err, 'Gagal memuat data.')
   } finally {
     loadingData.value = false
+    markClean()
   }
 }
 
@@ -465,8 +469,8 @@ function validate() {
   return Object.keys(local).length === 0
 }
 
-async function submit() {
-  if (saving.value || !validate()) return
+async function persist() {
+  if (saving.value || !validate()) return false
   Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k])
   saving.value = true
 
@@ -489,14 +493,14 @@ async function submit() {
       if ((cek.data.data ?? []).some((l) => l.status !== 'cancelled')) {
         local.siswa = 'Siswa sudah memiliki penempatan PKL.'
         siswaPlaced.value = new Set(siswaPlaced.value).add(payload.siswa_id)
-        return
+        return false
       }
     }
     const res = isEdit
       ? await api.put(`/api/lokasi-pkl/${props.id}`, payload)
       : await api.post('/api/lokasi-pkl', payload)
     toast.show(res.data.message || 'Penempatan disimpan.')
-    router.push(backTo.value)
+    return true
   } catch (err) {
     const status = err.response?.status
     const body = err.response?.data
@@ -507,8 +511,15 @@ async function submit() {
     } else if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
       toast.show(getErrorMessage(err), 'error')
     }
+    return false
   } finally {
     saving.value = false
   }
+}
+
+async function submit() {
+  if (!(await persist())) return
+  markClean()
+  router.push(backTo.value)
 }
 </script>

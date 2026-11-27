@@ -3,7 +3,7 @@
     <Transition name="modal">
       <div
         v-if="show"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
         @mousedown.self="onBackdrop"
       >
         <div
@@ -13,19 +13,21 @@
           :aria-labelledby="titleId"
           :aria-describedby="descId"
           tabindex="-1"
-          class="w-full max-w-[420px] rounded-2xl bg-white p-5 shadow-xl outline-none"
+          class="flex w-full max-w-[440px] flex-col gap-4 rounded-2xl bg-white p-6 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.18)] outline-none"
           @keydown="onKeydown"
         >
-          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-            <AppIcon name="circle-check" class="h-5 w-5" />
+          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+            <AppIcon name="circle-check" class="h-6 w-6" />
           </span>
 
-          <h2 :id="titleId" class="mt-3 text-sm font-semibold text-slate-900">Setujui {{ count }} pengajuan?</h2>
-          <p :id="descId" class="mt-1 text-xs leading-5 text-slate-600">
-            Pilih guru pembimbing untuk semua penempatan hasil persetujuan ini.
-          </p>
+          <div class="flex flex-col gap-1.5 break-words">
+            <h2 :id="titleId" class="text-base font-semibold leading-6 tracking-[-0.02em] text-slate-900">Setujui {{ count }} pengajuan?</h2>
+            <p :id="descId" class="text-sm leading-5 text-slate-600">
+              Pilih guru pembimbing untuk semua penempatan hasil persetujuan ini.
+            </p>
+          </div>
 
-          <div class="mt-4">
+          <div>
             <label class="mb-1.5 block text-xs font-semibold leading-4 text-slate-900">Guru Pembimbing</label>
 
             <div
@@ -95,11 +97,11 @@
             </p>
           </div>
 
-          <div class="mt-5 flex justify-end gap-2">
+          <div class="flex justify-end gap-3">
             <button
               type="button"
               :disabled="loading"
-              class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-60"
+              class="flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-60"
               @click="emit('cancel')"
             >
               Batal
@@ -107,10 +109,9 @@
             <button
               type="button"
               :disabled="loading"
-              class="flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              class="flex h-10 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
               @click="submit"
             >
-              <AppIcon name="circle-check" class="h-4 w-4" />
               {{ loading ? 'Memproses...' : 'Setujui' }}
             </button>
           </div>

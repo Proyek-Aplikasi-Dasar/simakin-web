@@ -48,7 +48,6 @@
     </div>
 
     <div class="overflow-x-auto">
-      <!-- hp: baris jadi kartu (label dari data-label), sm ke atas: tabel biasa -->
       <table
         class="w-full table-fixed text-left text-sm max-sm:block sm:min-w-[var(--tbl-min)]"
         :style="{ '--tbl-min': `${minTableWidth}px` }"
@@ -119,9 +118,15 @@
               >
                 <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]">
                   <span
-                    v-if="col.badge"
+                    v-if="row[col.key] === '…'"
+                    class="block h-3 w-8 animate-pulse rounded bg-slate-200"
+                    role="status"
+                    aria-label="Memuat"
+                  ></span>
+                  <span
+                    v-else-if="col.badge"
                     :class="[
-                      'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4',
+                      'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4',
                       col.badge(row[col.key]),
                     ]"
                   >
@@ -177,19 +182,14 @@ const props = defineProps({
   searchable: Boolean,
   searchPlaceholder: { type: String, default: 'Cari…' },
   filters: { type: Array, default: () => [] },
-  // true = search & filter baru jalan pas klik Terapkan
   applyButton: Boolean,
-  // field yg dicari search (default semua kolom), berguna buat field yg ga jadi kolom kayak NIP
   searchKeys: { type: Array, default: null },
-  // lebar kolom aksi (kelas tailwind, termasuk padding)
   actionsWidth: { type: String, default: 'w-[172px]' },
-  // reactive object dari halaman buat nyimpen filter, biar bisa dipulihin (mis. useListState)
   filterState: { type: Object, default: null },
 })
 
 const page = defineModel('page', { default: 1 })
 
-// min width tabel = total kolom fix + 240px buat kolom fleksibel
 const slots = useSlots()
 const fixedPx = (cls) => Number(/w-\[(\d+)px\]/.exec(cls ?? '')?.[1] ?? 0)
 const minTableWidth = computed(
@@ -282,10 +282,8 @@ const pagedRows = computed(() => {
 const from = computed(() => (processedRows.value.length ? (page.value - 1) * props.perPage + 1 : 0))
 const to = computed(() => Math.min(page.value * props.perPage, processedRows.value.length))
 
-// reset ke hal 1 kalo search/filter/sort berubah
 watch([search, sortKey, sortDir, filterValues], () => (page.value = 1), { deep: true })
 
-// jaga page tetep valid pas data berkurang
 watch(
   () => processedRows.value.length,
   () => {

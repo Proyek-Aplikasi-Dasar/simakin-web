@@ -67,10 +67,10 @@ export function useMasterResource(
     }
   }
 
-  async function remove(row) {
+  async function remove(row, { silent = false } = {}) {
     try {
       const { data } = await api.delete(`${endpoint}/${row.id}`)
-      toast.show(data.message || `${name} berhasil dihapus.`)
+      if (!silent) toast.show(data.message || `${name} berhasil dihapus.`)
       await load()
       return true
     } catch (err) {

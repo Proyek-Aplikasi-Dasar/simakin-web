@@ -7,7 +7,7 @@
     >
       <router-link
         :to="backTo"
-        class="flex h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+        class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-50"
       >
         <AppIcon name="arrow-left" class="h-5 w-5 text-slate-600" />
         Kembali
@@ -34,35 +34,43 @@
         <div class="relative flex flex-col items-start gap-3 px-4 pb-5 pt-7 sm:flex-row sm:items-end sm:gap-6 sm:px-6">
           <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-white p-1">
             <div class="flex h-full w-full items-center justify-center rounded-full bg-blue-100 text-blue-600">
-              <AppIcon name="building" class="h-9 w-9" />
+              <AppIcon name="user" class="h-9 w-9" />
             </div>
           </div>
 
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <h2 class="break-words text-lg font-semibold leading-[26px] text-slate-900">{{ data.nama }}</h2>
-            <p class="text-xs leading-[18px] text-slate-500">{{ data.alamat || '—' }}</p>
+            <p class="text-xs leading-[18px] text-slate-500">
+              {{ [data.bidang_usaha, data.alamat].filter(Boolean).join(' · ') || '—' }}
+            </p>
           </div>
+
+          <span
+            :class="[
+              'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4',
+              data.is_active
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-slate-200 bg-slate-100 text-slate-600',
+            ]"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+            {{ data.is_active ? 'Mitra Aktif' : 'Nonaktif' }}
+          </span>
         </div>
 
         <div class="grid grid-cols-1 gap-6 border-t border-slate-100 px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
           <InfoItem icon="smartphone" label="Nomor Telepon" :value="data.telp" />
           <InfoItem icon="mail" label="Email" :value="data.email" />
-          <InfoItem icon="user" label="Pimpinan" :value="data.pimpinan" />
+          <InfoItem icon="user-check" label="Pembimbing Industri" :value="data.pembimbing_industri" />
           <InfoItem icon="briefcase" label="Kuota Siswa" :value="data.kuota != null ? `${data.kuota} siswa` : ''" />
         </div>
       </section>
 
       <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Siswa PKL Aktif" icon="users" tone="blue" :value="jumlahAktif" />
-        <StatCard label="Total Alumni PKL" icon="cap" tone="blue" :value="jumlahSelesai" />
-        <StatCard label="Rata-rata Kehadiran" icon="calendar-check" tone="green" :value="null" />
-        <StatCard
-          label="Kuota"
-          icon="briefcase"
-          tone="amber"
-          :value="data.kuota"
-          hint="siswa per periode"
-        />
+        <StatCard label="Siswa PKL Aktif" icon="users" tone="blue" :value="jumlahAktif" :hint="gelombangAktif" />
+        <StatCard label="Total Alumni PKL" icon="cap" tone="blue" :value="jumlahSelesai" hint="semua gelombang" />
+        <StatCard label="Rata-rata Kehadiran" icon="calendar-check" tone="green" :value="null" hint="siswa di perusahaan ini" />
+        <StatCard label="Kuota" icon="briefcase" tone="amber" :value="kuotaValue" :hint="kuotaHint" />
       </div>
 
       <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -80,7 +88,7 @@
                 <thead class="bg-slate-100">
                   <tr>
                     <th
-                      v-for="h in ['Siswa', 'Gelombang', 'Pembimbing', 'Status']"
+                      v-for="h in ['Siswa', 'Prodi', 'Pembimbing', 'Status']"
                       :key="h"
                       class="px-6 py-2.5 text-[10px] font-semibold uppercase tracking-[0.6px] text-slate-500"
                     >
@@ -105,12 +113,17 @@
                   </tr>
                   <tr v-for="row in penempatan" :key="row.id" class="border-t border-slate-100">
                     <td class="px-6 py-3">
-                      <p class="text-xs font-semibold text-slate-900">{{ row.siswa?.nama ?? '—' }}</p>
-                      <p class="text-[11px] text-slate-500">NIS {{ row.siswa?.nis ?? '—' }}</p>
+                      <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-600">
+                          {{ inisial(row.siswa?.nama) }}
+                        </span>
+                        <div class="min-w-0">
+                          <p class="truncate text-xs font-semibold text-slate-900">{{ row.siswa?.nama ?? '—' }}</p>
+                          <p class="text-[11px] text-slate-500">NIS {{ row.siswa?.nis ?? '—' }}</p>
+                        </div>
+                      </div>
                     </td>
-                    <td class="px-6 py-3 text-xs text-slate-600">
-                      {{ row.gelombang ? `${row.gelombang.nama} ${row.gelombang.tahun_ajaran}` : '—' }}
-                    </td>
+                    <td class="px-6 py-3 text-xs text-slate-400">—</td>
                     <td class="px-6 py-3 text-xs text-slate-600">{{ row.guru?.nama ?? '—' }}</td>
                     <td class="px-6 py-3">
                       <span
@@ -122,7 +135,16 @@
                       </span>
                       <span v-else class="text-xs text-slate-400">—</span>
                     </td>
-                    <td class="px-6 py-3"></td>
+                    <td class="px-6 py-3">
+                      <router-link
+                        v-if="row.siswa?.id"
+                        :to="{ name: 'siswa-detail', params: { id: row.siswa.id } }"
+                        class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        aria-label="Lihat siswa"
+                      >
+                        <AppIcon name="eye" class="h-5 w-5" />
+                      </router-link>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -154,9 +176,7 @@
               </div>
 
               <InfoItem icon="pin" label="Alamat" :value="data.alamat" />
-              <InfoItem icon="crosshair" label="Koordinat" :value="koordinat" />
               <InfoItem icon="crosshair" label="Radius Presensi" :value="data.radius_presensi != null ? `${data.radius_presensi} meter` : ''" />
-              <InfoItem icon="user-check" label="Pembimbing Industri" :value="data.pembimbing_industri" />
 
               <a
                 v-if="mapsUrl"
@@ -171,7 +191,12 @@
           </FormCard>
 
           <FormCard title="Bidang Pekerjaan">
-            <p v-if="data.bidang_usaha" class="text-sm text-slate-600">{{ data.bidang_usaha }}</p>
+            <div v-if="data.bidang_usaha" class="flex flex-wrap gap-2">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-[3px] text-xs font-semibold text-blue-700">
+                <span class="h-1.5 w-1.5 rounded-full bg-blue-700"></span>
+                {{ data.bidang_usaha }}
+              </span>
+            </div>
             <p v-else class="text-xs text-slate-400">Belum ada data bidang pekerjaan.</p>
           </FormCard>
 
@@ -204,7 +229,7 @@ import FormCard from '../../components/FormCard.vue'
 import StatCard from '../../components/StatCard.vue'
 import api, { getErrorMessage } from '../../services/api'
 import { fetchAllPages } from '../../utils/siswa'
-import { LOKASI_BADGE } from '../../utils/lokasi'
+import { LOKASI_BADGE, terisiOf } from '../../utils/lokasi'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -227,6 +252,23 @@ const jumlahSelesai = computed(() =>
   penempatanLoaded.value ? penempatan.value.filter((l) => l.status === 'completed').length : null
 )
 
+const terisi = computed(() => (penempatanLoaded.value ? terisiOf(penempatan.value) : null))
+
+const kuotaValue = computed(() =>
+  terisi.value == null || data.value.kuota == null ? null : `${terisi.value} / ${data.value.kuota}`
+)
+
+const kuotaHint = computed(() => {
+  if (terisi.value == null || data.value.kuota == null) return ''
+  const sisa = data.value.kuota - terisi.value
+  return sisa <= 0 ? 'kuota penuh' : `${sisa} slot tersedia`
+})
+
+const gelombangAktif = computed(() => {
+  const aktif = penempatan.value.find((l) => l.status === 'active' && l.gelombang)
+  return aktif ? `${aktif.gelombang.nama.toLowerCase()} · ${aktif.gelombang.tahun_ajaran}` : ''
+})
+
 const InfoItem = defineComponent({
   props: { icon: String, label: String, value: { type: [String, Number], default: '' } },
   setup(p) {
@@ -244,6 +286,14 @@ const InfoItem = defineComponent({
       ])
   },
 })
+
+const inisial = (nama) =>
+  (nama ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0].toUpperCase())
+    .join('') || '?'
 
 const koordinat = computed(() => {
   const { latitude, longitude } = data.value

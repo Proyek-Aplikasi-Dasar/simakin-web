@@ -99,7 +99,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { toIso } from '../../utils/siswa'
 import { useToastStore } from '../../stores/toast'
@@ -110,6 +110,7 @@ import InfoAlert from '../../components/InfoAlert.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import DatePicker from '../../components/DatePicker.vue'
 import SelectDropdown from '../../components/SelectDropdown.vue'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const route = useRoute()
@@ -139,8 +140,12 @@ async function submit() {
   if (!isEdit.value && !form.siswa_id) errors.siswa_id = 'Siswa wajib dipilih.'
   if (!form.tanggal) errors.tanggal = 'Tanggal wajib diisi.'
   if (!form.kompetensi_id) errors.kompetensi_id = 'Kompetensi wajib dipilih.'
-  if (Object.keys(errors).length) return
+  if (Object.keys(errors).length) return false
 
   toast.warning('Simpan jurnal belum tersedia: endpoint jurnal belum ada di backend.')
+  return false
 }
+
+const { markClean } = useUnsavedGuard(() => ({ ...form }), { save: submit })
+onMounted(markClean)
 </script>

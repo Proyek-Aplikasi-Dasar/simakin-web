@@ -154,6 +154,7 @@ import { useRouter } from 'vue-router'
 import api, { getErrorMessage } from '../../services/api'
 import { fetchAllPages } from '../../utils/siswa'
 import { useMasterResource } from '../../composables/useMasterResource'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
 import FormField from '../../components/FormField.vue'
@@ -189,6 +190,7 @@ const loadingData = ref(isEdit)
 const loadError = ref('')
 
 const { saving, fieldErrors, save } = useMasterResource('/api/guru', { name: 'Guru', reload: false })
+const { markClean } = useUnsavedGuard(() => ({ ...form }), { save: persist })
 
 const local = reactive({})
 const err = (key) => local[key] || fieldErrors.value[key] || ''
@@ -222,6 +224,7 @@ async function loadGuru() {
     form.alamat = g.data.data.alamat ?? ''
     form.is_active = g.data.data.is_active == null ? true : !!g.data.data.is_active
     alokasi.value = l.filter((x) => x.status === 'active')
+    markClean()
   } catch (e) {
     loadError.value = getErrorMessage(e, 'Gagal memuat data guru.')
   } finally {
@@ -249,8 +252,8 @@ function validate() {
   return Object.keys(local).length === 0
 }
 
-async function submit() {
-  if (saving.value || !validate()) return
+async function persist() {
+  if (saving.value || !validate()) return false
 
   const nip = form.nip.trim()
   const values = {
@@ -270,8 +273,13 @@ async function submit() {
     values.password_confirmation = nip
   }
 
-  const ok = await save({ mode: isEdit ? 'edit' : 'create', row: { id: props.id }, values })
-  if (ok) router.push(backTo)
+  return save({ mode: isEdit ? 'edit' : 'create', row: { id: props.id }, values })
+}
+
+async function submit() {
+  if (!(await persist())) return
+  markClean()
+  router.push(backTo)
 }
 
 async function confirmLepas() {
@@ -307,5 +315,6 @@ async function loadJurusan() {
 onMounted(() => {
   loadJurusan()
   if (isEdit) loadGuru()
+  else markClean()
 })
 </script>

@@ -77,15 +77,13 @@
       </div>
     </BaseModal>
 
-    <BaseModal :show="!!rowToDelete" title="Konfirmasi Hapus" @close="rowToDelete = null">
-      <p class="text-sm text-gray-600">{{ deleteMessage }}</p>
-      <div class="flex justify-end gap-2 mt-4">
-        <button class="px-4 py-2 border rounded-lg text-sm" @click="rowToDelete = null">Batal</button>
-        <button class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-semibold" @click="confirmDelete">
-          Hapus
-        </button>
-      </div>
-    </BaseModal>
+    <ConfirmDialog
+      :show="!!rowToDelete"
+      :title="`Hapus ${title.toLowerCase()}?`"
+      :message="deleteMessage"
+      @cancel="rowToDelete = null"
+      @confirm="confirmDelete"
+    />
 
     <BaseModal :show="showUpload" title="Upload Excel" @close="closeUpload">
       <FileUpload @file-selected="onFileSelected" />
@@ -107,6 +105,7 @@
 import { ref, reactive } from 'vue'
 import BaseTable from './BaseTable.vue'
 import BaseModal from './BaseModal.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import BaseFormField from './BaseFormField.vue'
 import FileUpload from './FileUpload.vue'
 

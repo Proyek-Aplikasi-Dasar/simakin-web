@@ -166,6 +166,7 @@ import AppIcon from '../../components/AppIcon.vue'
 import PageSkeleton from '../../components/PageSkeleton.vue'
 import DatePicker from '../../components/DatePicker.vue'
 import TimeSelect from '../../components/TimeSelect.vue'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const route = useRoute()
@@ -235,6 +236,8 @@ function ganti() {
   q.value = ''
 }
 
+const { markClean } = useUnsavedGuard(() => ({ ...form, berkas: berkas.value }), { save: persist })
+
 async function init() {
   try {
     if (isEdit.value) {
@@ -256,22 +259,25 @@ async function init() {
     loadError.value = getErrorMessage(e, 'Gagal memuat data.')
   } finally {
     loadingData.value = false
+    markClean()
   }
 }
 
-async function submit() {
+let savedTo = ''
+
+async function persist() {
   Object.keys(errors).forEach((k) => delete errors[k])
   if (!isEdit.value && !form.siswa_id) {
     errors.siswa_id = 'Siswa wajib dipilih.'
-    return
+    return false
   }
   if (perluKeterangan.value && !form.keterangan.trim()) {
     errors.keterangan = 'Keterangan wajib diisi untuk status izin/sakit/libur.'
-    return
+    return false
   }
   if (form.jam_shift_mulai && form.jam_shift_selesai && form.jam_shift_selesai <= form.jam_shift_mulai) {
     errors.jam_shift_selesai = 'Jam shift selesai harus setelah jam shift mulai.'
-    return
+    return false
   }
   saving.value = true
   try {
@@ -284,7 +290,7 @@ async function submit() {
         jam_shift_selesai: form.jam_shift_selesai || null,
       })
       toast.show('Presensi berhasil dikoreksi.')
-      router.push(`${listPath}/${props.id}`)
+      savedTo = `${listPath}/${props.id}`
     } else {
       const fd = new FormData()
       fd.append('siswa_id', form.siswa_id)
@@ -297,15 +303,23 @@ async function submit() {
       if (berkas.value && ['izin', 'sakit'].includes(form.status)) fd.append('berkas_pendukung', berkas.value)
       const res = await api.post('/api/absensi/manual', fd)
       toast.show('Presensi berhasil ditambahkan.')
-      router.push(`${listPath}/${res.data.data.id}`)
+      savedTo = `${listPath}/${res.data.data.id}`
     }
+    return true
   } catch (e) {
     const err = e.response?.data?.errors ?? {}
     Object.keys(err).forEach((k) => (errors[k] = err[k][0]))
     if (!Object.keys(err).length) toast.show(getErrorMessage(e, 'Gagal menyimpan presensi.'), 'error')
+    return false
   } finally {
     saving.value = false
   }
+}
+
+async function submit() {
+  if (!(await persist())) return
+  markClean()
+  router.push(savedTo)
 }
 
 onMounted(init)

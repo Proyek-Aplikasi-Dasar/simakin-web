@@ -79,7 +79,7 @@
           :loading="loading"
           :filters="filters"
           :filter-state="filterState"
-          :search-keys="['name', 'nis']"
+          :search-keys="SEARCH_KEYS"
           search-placeholder="Cari nama / NIS siswa…"
           entity="siswa"
         >
@@ -139,10 +139,12 @@
 
     <ConfirmDialog
       :show="!!toDelete"
-      title="Hapus siswa?"
-      :message="`Data siswa ${toDelete?.name ?? ''} akan dihapus dan akunnya tidak bisa login lagi.`"
+      title="Hapus siswa PKL?"
+      message="Data siswa, akun login (NIS), presensi, dan jurnal akan terhapus permanen dan tidak bisa dikembalikan."
       :loading="deleting"
+      :done="deleteDone"
       @cancel="toDelete = null"
+      @close="closeDelete"
       @confirm="confirmDelete"
     />
   </div>
@@ -163,6 +165,7 @@ import { useListState } from '../../composables/useListState'
 
 const toast = useToastStore()
 const PAGE_SIZE = 20
+const SEARCH_KEYS = ['name', 'nis']
 
 const tabs = [
   { key: 'semua', label: 'Semua' },
@@ -191,6 +194,7 @@ const filterState = reactive({ jurusanId: '', guruId: '' })
 
 const toDelete = ref(null)
 const deleting = ref(false)
+const deleteDone = ref(false)
 
 useListState('siswa', ['/admin/master-data/siswa/'], {
   snapshot: () => ({ page: page.value, tab: tab.value, search: search.value, filter: { ...filterState } }),
@@ -224,12 +228,25 @@ const all = computed(() =>
 
 const tabRows = computed(() => (tab.value === 'semua' ? all.value : all.value.filter((r) => r.status === tab.value)))
 
-const counts = computed(() => ({
-  semua: all.value.length,
-  aktif: all.value.filter((r) => r.status === 'aktif').length,
-  belum: all.value.filter((r) => r.status === 'belum').length,
-  selesai: all.value.filter((r) => r.status === 'selesai').length,
-}))
+const countByStatus = (rows) => ({
+  semua: rows.length,
+  aktif: rows.filter((r) => r.status === 'aktif').length,
+  belum: rows.filter((r) => r.status === 'belum').length,
+  selesai: rows.filter((r) => r.status === 'selesai').length,
+})
+
+const totals = computed(() => countByStatus(all.value))
+
+const counts = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return countByStatus(
+    all.value.filter(
+      (r) =>
+        Object.entries(filterState).every(([key, v]) => !v || String(r[key]) === v) &&
+        (!q || SEARCH_KEYS.some((k) => String(r[k] ?? '').toLowerCase().includes(q)))
+    )
+  )
+})
 
 const jurusanOptions = computed(() => {
   const map = new Map()
@@ -260,20 +277,20 @@ const filters = computed(() => [
 ])
 
 const stats = computed(() => {
-  const total = counts.value.semua
-  const pct = total ? Math.round((counts.value.aktif / total) * 100) : 0
+  const total = totals.value.semua
+  const pct = total ? Math.round((totals.value.aktif / total) * 100) : 0
   const r = ready.value
   return [
     { label: 'Total Siswa PKL', icon: 'cap', tone: 'blue', value: r ? total : null, hint: 'siswa terdaftar di sistem' },
-    { label: 'Sudah Ditempatkan', icon: 'pin', tone: 'green', value: r ? counts.value.aktif : null, hint: `${pct}% dari total siswa` },
+    { label: 'Sudah Ditempatkan', icon: 'pin', tone: 'green', value: r ? totals.value.aktif : null, hint: `${pct}% dari total siswa` },
     {
       label: 'Belum Ditempatkan',
       icon: 'hourglass',
       tone: 'amber',
-      value: r ? counts.value.belum : null,
+      value: r ? totals.value.belum : null,
       hint: pengajuanPending.value != null ? `${pengajuanPending.value} pengajuan menunggu` : 'perlu ditempatkan',
     },
-    { label: 'Selesai PKL', icon: 'award', tone: 'blue', value: r ? counts.value.selesai : null, hint: 'penempatan telah selesai' },
+    { label: 'Selesai PKL', icon: 'award', tone: 'blue', value: r ? totals.value.selesai : null, hint: 'penempatan telah selesai' },
   ]
 })
 
@@ -306,22 +323,27 @@ function selectTab(key) {
   page.value = 1
 }
 
+function closeDelete() {
+  toDelete.value = null
+  deleteDone.value = false
+}
+
 async function confirmDelete() {
   const target = toDelete.value
   if (!target || deleting.value) return
   deleting.value = true
   try {
-    const { data } = await api.delete(`/api/siswa/${target.id}`)
-    toast.show(data.message || 'Siswa berhasil dihapus.')
+    await api.delete(`/api/siswa/${target.id}`)
+    deleteDone.value = true 
     siswa.value = siswa.value.filter((s) => s.id !== target.id)
   } catch (err) {
     const status = err.response?.status
+    toDelete.value = null
     if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
       toast.show(getErrorMessage(err), 'error')
     }
   } finally {
     deleting.value = false
-    toDelete.value = null
   }
 }
 

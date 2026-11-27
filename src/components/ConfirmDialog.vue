@@ -3,7 +3,7 @@
     <Transition name="modal">
       <div
         v-if="show"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
         @mousedown.self="onBackdrop"
       >
         <div
@@ -13,19 +13,21 @@
           :aria-labelledby="titleId"
           :aria-describedby="descId"
           tabindex="-1"
-          class="w-full max-w-[440px] rounded-[20px] bg-white p-6 shadow-xl outline-none"
+          class="flex w-full max-w-[440px] flex-col gap-4 rounded-2xl bg-white p-6 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.18)] outline-none"
           @keydown="onKeydown"
         >
-          <span :class="['flex h-12 w-12 items-center justify-center rounded-full', style.badge]">
+          <span :class="['flex h-12 w-12 shrink-0 items-center justify-center rounded-full', style.badge]">
             <AppIcon :name="done ? 'circle-check' : icon" class="h-6 w-6" />
           </span>
 
-          <h2 :id="titleId" class="mt-4 text-base font-semibold leading-6 text-slate-900">
-            {{ done ? doneTitle : title }}
-          </h2>
-          <p :id="descId" class="mt-1 text-sm leading-5 text-slate-600">{{ done ? doneMessage : message }}</p>
+          <div class="flex flex-col gap-1.5 break-words">
+            <h2 :id="titleId" class="text-base font-semibold leading-6 tracking-[-0.02em] text-slate-900">
+              {{ done ? doneTitle : title }}
+            </h2>
+            <p :id="descId" class="text-sm leading-5 text-slate-600">{{ done ? doneMessage : message }}</p>
+          </div>
 
-          <div class="mt-6 flex justify-end gap-3">
+          <div class="flex justify-end gap-3">
             <template v-if="done">
               <button
                 type="button"
@@ -52,7 +54,7 @@
                 :class="['flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white disabled:opacity-60', style.button]"
                 @click="emit('confirm')"
               >
-                <AppIcon :name="icon" class="h-5 w-5" />
+                <AppIcon v-if="variant === 'danger'" :name="icon" class="h-5 w-5" />
                 {{ loading ? loadingLabel : confirmLabel }}
               </button>
             </template>
@@ -85,8 +87,8 @@ const props = defineProps({
 const emit = defineEmits(['cancel', 'confirm', 'close'])
 
 const VARIANTS = {
-  danger: { badge: 'bg-red-50 text-red-600', button: 'bg-red-600 hover:bg-red-700' },
-  warning: { badge: 'bg-amber-50 text-amber-600', button: 'bg-amber-600 hover:bg-amber-700' },
+  danger: { badge: 'bg-red-50 text-red-700', button: 'bg-red-600 hover:bg-red-700' },
+  warning: { badge: 'bg-yellow-50 text-yellow-700', button: 'bg-yellow-600 hover:bg-yellow-700' },
   primary: { badge: 'bg-blue-50 text-blue-600', button: 'bg-blue-600 hover:bg-blue-700' },
 }
 const DONE_STYLE = { badge: 'bg-emerald-50 text-emerald-700' }

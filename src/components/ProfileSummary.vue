@@ -13,8 +13,14 @@
       </span>
 
       <div class="flex min-w-0 flex-1 flex-col gap-1 self-stretch sm:self-auto">
-        <h2 class="truncate text-lg font-semibold leading-[26px] text-slate-900">{{ name || '…' }}</h2>
-        <p class="truncate text-xs leading-[18px] text-slate-500">{{ subline }}</p>
+        <template v-if="name">
+          <h2 class="truncate text-lg font-semibold leading-[26px] text-slate-900">{{ name }}</h2>
+          <p class="truncate text-xs leading-[18px] text-slate-500">{{ subline }}</p>
+        </template>
+        <template v-else>
+          <span class="my-[7px] block h-3.5 w-44 max-w-full animate-pulse rounded bg-slate-200" role="status" aria-label="Memuat"></span>
+          <span class="block h-3 w-64 max-w-full animate-pulse rounded bg-slate-200" aria-hidden="true"></span>
+        </template>
       </div>
 
       <slot name="badge" />

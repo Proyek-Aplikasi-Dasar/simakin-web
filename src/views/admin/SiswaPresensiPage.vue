@@ -163,7 +163,7 @@
 
     <div
       v-if="detail"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
       @click.self="detail = null"
     >
       <div class="max-h-[90vh] w-full max-w-[420px] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" role="dialog" aria-modal="true">

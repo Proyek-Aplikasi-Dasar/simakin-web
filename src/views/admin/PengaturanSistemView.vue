@@ -7,19 +7,6 @@
     />
 
     <div class="flex flex-col gap-6">
-      <div
-        v-if="dirty"
-        role="status"
-        class="flex items-center gap-3 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-[13px] font-medium text-yellow-700"
-      >
-        <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 8v4" />
-          <path d="M12 16h.01" />
-        </svg>
-        Ada perubahan yang belum disimpan. Klik Simpan Perubahan sebelum pindah halaman.
-      </div>
-
       <FormCard title="Jam Presensi" description="Presensi cukup satu kali per hari, tanpa presensi masuk dan pulang.">
         <p v-if="loadError" class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">{{ loadError }}</p>
         <PageSkeleton v-if="loading" :blocks="2" />
@@ -90,8 +77,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { reactive, ref, onMounted } from 'vue'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
 import TimeSelect from '../../components/TimeSelect.vue'
@@ -101,6 +87,7 @@ import AppIcon from '../../components/AppIcon.vue'
 import PageSkeleton from '../../components/PageSkeleton.vue'
 import { getErrorMessage } from '../../services/api'
 import { useMasterResource, fetchAll } from '../../composables/useMasterResource'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 
 const ENDPOINT = '/api/waktu-absen'
 
@@ -118,14 +105,10 @@ const { saving, fieldErrors, save } = useMasterResource(ENDPOINT, { name: 'Jam p
 
 const aktifTersimpan = () => (current.value?.is_active == null ? true : !!current.value.is_active)
 
-const dirty = computed(() => {
-  if (loading.value) return false
-  return (
-    form.mulai !== hhmm(current.value?.mulai) ||
-    form.selesai !== hhmm(current.value?.selesai) ||
-    aktif.value !== aktifTersimpan()
-  )
-})
+const { markClean } = useUnsavedGuard(
+  () => ({ mulai: form.mulai, selesai: form.selesai, aktif: aktif.value }),
+  { save: persist }
+)
 
 function catatan(key) {
   const lama = hhmm(current.value?.[key])
@@ -151,6 +134,7 @@ async function load(silent = false) {
     loadError.value = getErrorMessage(err, 'Gagal memuat jam presensi.')
   } finally {
     loading.value = false
+    markClean()
   }
 }
 
@@ -159,8 +143,8 @@ function reset() {
   fill()
 }
 
-async function submit() {
-  const ok = await save({
+function persist() {
+  return save({
     mode: current.value ? 'edit' : 'create',
     row: current.value,
     values: {
@@ -170,12 +154,11 @@ async function submit() {
       is_active: aktif.value,
     },
   })
-  if (ok) await load(true)
 }
 
-onBeforeRouteLeave(() => {
-  if (dirty.value && !window.confirm('Ada perubahan yang belum disimpan. Tetap pindah halaman?')) return false
-})
+async function submit() {
+  if (await persist()) await load(true)
+}
 
 onMounted(load)
 </script>

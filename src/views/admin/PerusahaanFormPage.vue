@@ -9,26 +9,24 @@
         :to="backTo"
         class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold hover:bg-slate-50"
       >
-        <AppIcon name="arrow-left" class="h-4 w-4" />
+        <AppIcon name="arrow-left" class="h-5 w-5" />
         Kembali
       </router-link>
     </PageHeader>
 
     <p v-if="loadError" class="mb-6 rounded-lg bg-red-50 p-3 text-xs text-red-600">{{ loadError }}</p>
 
-    <form class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]" novalidate @submit.prevent="submit">
+    <form class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]" novalidate @submit.prevent="submit">
       <FormCard title="Form Data Perusahaan" description="Pastikan data perusahaan mitra terisi dengan benar.">
         <PageSkeleton v-if="loading" :blocks="2" />
 
         <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-2">
           <FormField id="nama" v-model="form.nama" label="Nama Perusahaan" required placeholder="Masukkan nama perusahaan" :error="errorOf('nama')" @blur="touch('nama')" />
-          <FormField id="pimpinan" v-model="form.pimpinan" label="Pimpinan" placeholder="Masukkan nama pimpinan" :error="errorOf('pimpinan')" />
+          <FormField id="bidang_usaha" v-model="form.bidang_usaha" label="Bidang Usaha" placeholder="Contoh: Telekomunikasi" :error="errorOf('bidang_usaha')" />
           <FormField id="telp" v-model="form.telp" label="Nomor Telepon" placeholder="Masukkan nomor telepon" :error="errorOf('telp')" @blur="touch('telp')" />
           <FormField id="email" v-model="form.email" type="email" label="Email" placeholder="Masukkan email" :error="errorOf('email')" @blur="touch('email')" />
-          <FormField id="kuota" v-model="form.kuota" type="number" label="Kuota Siswa" placeholder="0" suffix="siswa" :error="errorOf('kuota')" @blur="touch('kuota')" />
-          <FormField id="radius_presensi" v-model="form.radius_presensi" type="number" label="Radius Presensi" placeholder="100" suffix="meter" hint="Jarak maksimal siswa dari lokasi perusahaan saat presensi." :error="errorOf('radius_presensi')" @blur="touch('radius_presensi')" />
-          <FormField id="bidang_usaha" v-model="form.bidang_usaha" label="Bidang Usaha" placeholder="Contoh: Teknologi Informasi" :error="errorOf('bidang_usaha')" />
           <FormField id="pembimbing_industri" v-model="form.pembimbing_industri" label="Pembimbing Industri" placeholder="Masukkan nama pembimbing industri" :error="errorOf('pembimbing_industri')" />
+          <FormField id="kuota" v-model="form.kuota" type="number" label="Kuota Siswa" placeholder="0" suffix="siswa" :error="errorOf('kuota')" @blur="touch('kuota')" />
           <div class="md:col-span-2">
             <FormField
               id="alamat"
@@ -64,14 +62,6 @@
               hint="Pilih satu atau lebih program studi yang boleh memilih perusahaan ini."
             />
           </div>
-          <div class="md:col-span-2">
-            <SwitchRow
-              v-model="form.is_active"
-              label="Perusahaan aktif"
-              hint="Perusahaan nonaktif tidak muncul sebagai pilihan tempat PKL."
-            />
-            <p v-if="fieldErrors.is_active" class="mt-1 text-xs text-red-600">{{ fieldErrors.is_active }}</p>
-          </div>
         </div>
 
         <template #footer>
@@ -106,6 +96,15 @@
           />
         </div>
       </FormCard>
+
+      <FormCard title="Status">
+        <SwitchRow
+          v-model="form.is_active"
+          label="Mitra aktif"
+          hint="Muncul di daftar perusahaan yang bisa dipilih siswa."
+        />
+        <p v-if="fieldErrors.is_active" class="mt-1 text-xs text-red-600">{{ fieldErrors.is_active }}</p>
+      </FormCard>
       </div>
     </form>
   </div>
@@ -126,6 +125,7 @@ import PageSkeleton from '../../components/PageSkeleton.vue'
 import MapView from '../../components/MapView.vue'
 import api, { getErrorMessage } from '../../services/api'
 import { useMasterResource, fetchAll } from '../../composables/useMasterResource'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 
 const props = defineProps({
   id: { type: String, default: null }, 
@@ -150,7 +150,7 @@ const form = reactive({
   deskripsi: '',
   latitude: '',
   longitude: '',
-  radius_presensi: '100',
+  radius_presensi: '',
   pembimbing_industri: '',
   bidang_usaha: '',
   jurusan_ids: [],
@@ -163,6 +163,7 @@ const loading = ref(true)
 const loadError = ref('')
 
 const { saving, fieldErrors, save } = useMasterResource('/api/perusahaan', { name: 'Perusahaan', reload: false })
+const { markClean } = useUnsavedGuard(() => ({ ...form, jurusan_ids: [...form.jurusan_ids] }), { save: persist })
 
 const { errorOf, validate, touch, focusFirstError } = useFormValidation(
   form,
@@ -222,6 +223,7 @@ onMounted(async () => {
       err.response?.status === 404 ? 'Data tidak ditemukan.' : getErrorMessage(err, 'Gagal memuat data.')
   } finally {
     loading.value = false
+    markClean()
   }
 })
 
@@ -231,14 +233,20 @@ function buildValues() {
   return values
 }
 
-async function submit() {
-  if (!validate()) return
+async function persist() {
+  if (!validate()) return false
   const ok = await save({
     mode: isEdit ? 'edit' : 'create',
     row: { id: props.id },
     values: buildValues(),
   })
-  if (ok) router.push(backTo)
-  else focusFirstError()
+  if (!ok) focusFirstError()
+  return ok
+}
+
+async function submit() {
+  if (!(await persist())) return
+  markClean()
+  router.push(backTo)
 }
 </script>

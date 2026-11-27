@@ -150,6 +150,7 @@ import AppIcon from '../../components/AppIcon.vue'
 import api, { getErrorMessage } from '../../services/api'
 import { useToastStore } from '../../stores/toast'
 import { useMasterResource } from '../../composables/useMasterResource'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { ROLE_ID_BY_NAME, ROLE_MAP } from '../../constants/roles'
 
 const props = defineProps({
@@ -197,7 +198,6 @@ const telpAwal = ref('')
 const telpLoaded = ref(false)
 const telpFailed = ref(false)
 
-// nip/nis diedit lewat /api/guru|siswa/{id}, username ikut sinkron di BE
 const profilUrl = ref('')
 const nipAwal = ref('')
 const nipEditable = computed(() => isEdit && !!profilUrl.value)
@@ -214,14 +214,11 @@ const nipLockedHint = computed(() => {
     : 'NIP/NIS belum bisa dimuat.'
 })
 
-// Email: POST /api/register (admin) tidak menerima email; guru/siswa lewat /api/guru & /api/siswa;
-// saat edit semua peran lewat PUT /api/users/{id}.
 const emailDisabled = computed(() => !isEdit && form.role === 'admin')
 const emailHint = computed(() =>
   emailDisabled.value ? 'Email admin bisa diisi lewat Edit Akun setelah akun dibuat.' : ''
 )
 
-// Nomor telepon hanya ada di data guru & siswa.
 const telpEditable = computed(() => ['guru', 'siswa'].includes(form.role) && (!isEdit || telpLoaded.value))
 const telpDisabled = computed(() => !telpEditable.value)
 const telpHint = computed(() => {
@@ -234,6 +231,7 @@ const loading = ref(false)
 const pwSaving = ref(false)
 const localErrors = reactive({ nama: '', nip: '', telp: '' })
 const pwErrors = reactive({ password: '', confirmation: '' })
+const { markClean } = useUnsavedGuard(() => ({ ...form }), { save: persist })
 
 watch(() => form.nama, () => (localErrors.nama = ''))
 watch(() => form.nip, () => (localErrors.nip = ''))
@@ -276,6 +274,7 @@ async function loadUser() {
     toast.show(getErrorMessage(err, 'Gagal memuat data akun.'), 'error')
   } finally {
     loading.value = false
+    markClean()
   }
 }
 
@@ -293,6 +292,7 @@ async function loadTelp(url) {
 
 onMounted(() => {
   if (isEdit) loadUser()
+  else markClean()
 })
 
 const TELP_PATTERN = /^[0-9+\-\s()]+$/ 
@@ -304,9 +304,12 @@ function telpError(value) {
   return TELP_PATTERN.test(v) ? '' : 'Format nomor telepon tidak valid.'
 }
 
-async function submit() {
-  if (saving.value || loading.value) return
-  if (isEdit) return submitEdit()
+async function persist() {
+  if (saving.value || loading.value) return false
+  if (isEdit) {
+    if (!(await submitEdit())) return false
+    return form.password || form.passwordConfirmation ? submitPassword() : true
+  }
 
   localErrors.nama = form.nama.trim() ? '' : 'Kolom ini wajib diisi'
   localErrors.nip = form.nip.trim() ? '' : 'Kolom ini wajib diisi'
@@ -318,7 +321,7 @@ async function submit() {
       localErrors.nip = `${form.role === 'siswa' ? 'NIS' : 'NIP'} minimal 8 karakter agar bisa jadi kata sandi awal.`
     }
   }
-  if (localErrors.nama || localErrors.nip || localErrors.telp) return
+  if (localErrors.nama || localErrors.nip || localErrors.telp) return false
 
   if (form.role === 'guru') {
     const okGuru = await guruRes.save({
@@ -334,8 +337,7 @@ async function submit() {
         password_confirmation: nip,
       },
     })
-    if (okGuru) router.push(backTo)
-    return
+    return okGuru
   }
 
   if (form.role === 'siswa') {
@@ -352,8 +354,7 @@ async function submit() {
         password_confirmation: nip,
       },
     })
-    if (okSiswa) router.push(backTo)
-    return
+    return okSiswa
   }
 
   const ok = await save({
@@ -367,14 +368,20 @@ async function submit() {
       role_id: ROLE_ID_BY_NAME[form.role],
     },
   })
-  if (ok) router.push(backTo)
+  return ok
+}
+
+async function submit() {
+  if (!(await persist())) return
+  markClean()
+  router.push(backTo)
 }
 
 async function submitEdit() {
   localErrors.nama = form.nama.trim() ? '' : 'Kolom ini wajib diisi'
   localErrors.telp = telpEditable.value ? telpError(form.telp) : ''
   localErrors.nip = nipEditable.value && !form.nip.trim() ? 'Kolom ini wajib diisi' : ''
-  if (localErrors.nama || localErrors.telp || localErrors.nip) return
+  if (localErrors.nama || localErrors.telp || localErrors.nip) return false
 
   const ok = await save({
     mode: 'edit',
@@ -384,7 +391,7 @@ async function submitEdit() {
       email: form.email.trim() || null,
     },
   })
-  if (!ok) return
+  if (!ok) return false
 
   const telp = form.telp.trim()
   const nip = form.nip.trim()
@@ -405,21 +412,21 @@ async function submitEdit() {
       } else if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
         toast.show(getErrorMessage(err), 'error')
       }
-      return
+      return false
     } finally {
       telpSaving.value = false
     }
   }
-  router.push(backTo)
+  return true
 }
 
 async function submitPassword() {
-  if (pwSaving.value) return
+  if (pwSaving.value) return false
 
   pwErrors.password = form.password.length >= 8 ? '' : 'Kata sandi minimal 8 karakter.'
   pwErrors.confirmation =
     form.password === form.passwordConfirmation ? '' : 'Konfirmasi kata sandi tidak cocok.'
-  if (pwErrors.password || pwErrors.confirmation) return
+  if (pwErrors.password || pwErrors.confirmation) return false
 
   pwSaving.value = true
   try {
@@ -430,6 +437,7 @@ async function submitPassword() {
     toast.show(data.message || 'Kata sandi berhasil direset.')
     form.password = ''
     form.passwordConfirmation = ''
+    return true
   } catch (err) {
     const status = err.response?.status
     if (status === 422) {
@@ -441,5 +449,6 @@ async function submitPassword() {
   } finally {
     pwSaving.value = false
   }
+  return false
 }
 </script>

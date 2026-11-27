@@ -1,5 +1,5 @@
 <template>
-  <div class="p-4 sm:p-6 lg:p-8">
+  <div class="p-4 sm:p-8">
     <PageHeader
       :breadcrumb="[{ label: 'Siswa Bimbingan', to: backTo }, { label: 'Detail Siswa' }]"
       title="Detail Siswa"
@@ -39,33 +39,21 @@
     </div>
 
     <div v-else class="flex flex-col gap-6">
-      <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
-        <div class="h-[86px] bg-blue-600"></div>
-        <div class="flex flex-col gap-3 px-4 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-6">
-          <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
-            <span class="-mt-10 flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-blue-600">
-              <AppIcon name="user" class="h-10 w-10" />
-            </span>
-            <div class="min-w-0 pb-1">
-              <h2 class="break-words text-xl font-bold leading-7 tracking-[-0.02em] text-slate-900">{{ siswa.user?.name }}</h2>
-              <p class="text-sm leading-5 text-slate-600">{{ subline }}</p>
-            </div>
-          </div>
+      <ProfileSummary :name="siswa.user?.name" :subline="subline">
+        <template #badge>
           <span
-            :class="['inline-flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', status.box]"
+            :class="['inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', status.box]"
           >
             <span :class="['h-1.5 w-1.5 rounded-full', status.dot]" />
             {{ lokasi.status === 'active' ? 'PKL Aktif' : status.label }}
           </span>
-        </div>
+        </template>
 
-        <div class="grid grid-cols-1 gap-5 border-t border-slate-100 px-4 py-5 sm:px-6 md:grid-cols-2 xl:grid-cols-4">
-          <InfoItem icon="cap" label="Program Studi" :value="siswa.jurusan?.nama" />
-          <InfoItem icon="building" label="Tempat PKL" :value="lokasi.perusahaan?.nama" />
-          <InfoItem icon="user" label="Pembimbing Industri" :value="lokasi.pembimbing_industri" />
-          <InfoItem icon="calendar" label="Periode PKL" :value="periode" :hint="gelombang?.nama" />
-        </div>
-      </section>
+        <InfoItem icon="cap" label="Program Studi" :value="siswa.jurusan?.nama" />
+        <InfoItem icon="building" label="Tempat PKL" :value="lokasi.perusahaan?.nama" />
+        <InfoItem icon="user" label="Pembimbing Industri" :value="lokasi.pembimbing_industri" />
+        <InfoItem icon="calendar" label="Periode PKL" :value="periode" />
+      </ProfileSummary>
 
       <section class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
         <StatCard v-for="s in stats" :key="s.label" v-bind="s" />
@@ -84,8 +72,8 @@
             <div class="hidden items-center gap-4 border-t border-slate-100 bg-slate-100 px-6 py-2.5 sm:flex">
               <span class="flex-1 text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500">Tanggal</span>
               <span class="w-[96px] text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500">Waktu Kirim</span>
-              <span class="w-[110px] text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500">Jam Shift</span>
-              <span class="w-[100px] text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500">Status</span>
+              <span class="w-[96px] text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500">Jam Shift</span>
+              <span class="w-[90px] text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500">Status</span>
               <span class="w-10"></span>
             </div>
 
@@ -101,8 +89,8 @@
               >
                 <span class="flex-1 text-xs leading-[18px] text-slate-600">{{ formatDate(a.tanggal, true) }}</span>
                 <span class="text-xs leading-[18px] text-slate-600 sm:w-[96px]">{{ jamOnly(a.jam_masuk) }}</span>
-                <span class="whitespace-nowrap text-xs leading-[18px] text-slate-600 sm:w-[110px]">{{ jamShift(a) }}</span>
-                <div class="sm:w-[100px]">
+                <span class="whitespace-nowrap text-xs leading-[18px] text-slate-600 sm:w-[96px]">{{ jamShift(a) }}</span>
+                <div class="sm:w-[90px]">
                   <span :class="['inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', ABSEN_STATUS[a.status]?.box]">
                     <span :class="['h-1.5 w-1.5 rounded-full', ABSEN_STATUS[a.status]?.dot]" />
                     {{ ABSEN_STATUS[a.status]?.label ?? a.status }}
@@ -165,6 +153,7 @@ import { useAuthStore } from '../../stores/auth'
 import { fetchAllPages, hitungKehadiran, formatDate, jamOnly, ABSEN_STATUS } from '../../utils/siswa'
 import { BIMBINGAN_STATUS } from '../../utils/lokasi'
 import PageHeader from '../../components/PageHeader.vue'
+import ProfileSummary from '../../components/ProfileSummary.vue'
 import CardHeader from '../../components/CardHeader.vue'
 import StatCard from '../../components/StatCard.vue'
 import InfoItem from '../../components/InfoItem.vue'

@@ -121,10 +121,12 @@
 
     <ConfirmDialog
       :show="!!toDelete"
-      title="Hapus guru?"
-      :message="`Data guru ${toDelete?.name ?? ''} akan dihapus dan akunnya tidak bisa login lagi.`"
+      title="Hapus guru pembimbing?"
+      message="Data guru dan akun login (NIP) akan dihapus. Siswa bimbingannya perlu dialihkan ke guru lain."
       :loading="deleting"
+      :done="deleteDone"
       @cancel="toDelete = null"
+      @close="closeDelete"
       @confirm="confirmDelete"
     />
   </div>
@@ -170,6 +172,7 @@ const filterState = reactive({ prodi: '', status: '' })
 
 const toDelete = ref(null)
 const deleting = ref(false)
+const deleteDone = ref(false)
 
 useListState('guru', ['/admin/master-data/guru/'], {
   snapshot: () => ({ page: page.value, search: search.value, filter: { ...filterState } }),
@@ -251,22 +254,27 @@ async function load() {
   }
 }
 
+function closeDelete() {
+  toDelete.value = null
+  deleteDone.value = false
+}
+
 async function confirmDelete() {
   const target = toDelete.value
   if (!target || deleting.value) return
   deleting.value = true
   try {
-    const { data } = await api.delete(`/api/guru/${target.id}`)
-    toast.show(data.message || 'Guru berhasil dihapus.')
+    await api.delete(`/api/guru/${target.id}`)
+    deleteDone.value = true 
     guru.value = guru.value.filter((g) => g.id !== target.id)
   } catch (err) {
     const status = err.response?.status
+    toDelete.value = null
     if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
       toast.show(getErrorMessage(err), 'error')
     }
   } finally {
     deleting.value = false
-    toDelete.value = null
   }
 }
 

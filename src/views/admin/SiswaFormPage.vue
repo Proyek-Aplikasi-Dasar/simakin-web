@@ -14,15 +14,6 @@
       </router-link>
     </PageHeader>
 
-    <div
-      v-if="dirty && !loadingData && !loadError"
-      role="status"
-      class="mb-6 flex items-center gap-3 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm font-medium leading-5 text-yellow-800"
-    >
-      <AppIcon name="alert" class="h-5 w-5 shrink-0 text-yellow-700" />
-      Ada perubahan yang belum disimpan. Klik Simpan sebelum pindah halaman.
-    </div>
-
     <PageSkeleton v-if="loadingData" />
     <div v-else-if="loadError" class="flex flex-col items-center gap-3 py-16 text-center">
       <p class="text-sm text-red-600">{{ loadError }}</p>
@@ -202,12 +193,13 @@
 
 <script setup>
 import { reactive, ref, computed, watch, nextTick, onMounted } from 'vue'
-import { useRouter, onBeforeRouteLeave } from 'vue-router'
+import { useRouter } from 'vue-router'
 import api, { getErrorMessage } from '../../services/api'
 import { fetchAllPages, toIso, formatDate } from '../../utils/siswa'
 import { useToastStore } from '../../stores/toast'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import { useMasterResource } from '../../composables/useMasterResource'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { useFormValidation } from '../../composables/useFormValidation'
 import { required } from '../../utils/validators'
 import PageHeader from '../../components/PageHeader.vue'
@@ -410,15 +402,10 @@ const periodeText = computed(() => {
   return g ? `${formatDate(g.praktik_mulai)} – ${formatDate(g.praktik_selesai)}` : ''
 })
 
-const snapshot = () => JSON.stringify([form, nisNisn.value, ttlText.value])
-const initialSnapshot = ref('')
-const dirty = computed(() => initialSnapshot.value !== '' && snapshot() !== initialSnapshot.value)
-
-let leaving = false
-onBeforeRouteLeave(() => {
-  if (leaving || !dirty.value) return
-  if (!window.confirm('Ada perubahan yang belum disimpan. Tetap pindah halaman?')) return false
-})
+const { markClean } = useUnsavedGuard(
+  () => ({ form: { ...form }, nisNisn: nisNisn.value, ttl: ttlText.value }),
+  { save: persist }
+)
 
 async function loadOptions() {
   const [j, g, p, gr] = await Promise.allSettled([
@@ -481,12 +468,12 @@ async function loadSiswa() {
   }
 }
 
-async function submit() {
-  if (saving.value) return
+async function persist() {
+  if (saving.value) return false
 
   ttlTouched.value = true
   const valid = validate()
-  if (!valid || parseTtl(ttlText.value).error) return
+  if (!valid || parseTtl(ttlText.value).error) return false
 
   const nis = form.nis.trim()
   const values = {
@@ -520,13 +507,18 @@ async function submit() {
   placeError.value = ''
   if (form.perusahaan_id && !form.gelombang_id) {
     placeError.value = 'Pilih Gelombang PKL di Data Akademik untuk menentukan periode.'
-    return
+    return false
   }
 
   const ok = await save({ mode: isEdit ? 'edit' : 'create', row: { id: props.id }, values })
-  if (!ok) return
+  if (!ok) return false
   if (form.perusahaan_id) await simpanPenempatan(nis)
-  leaving = true
+  return true
+}
+
+async function submit() {
+  if (!(await persist())) return
+  markClean()
   router.push(backTo)
 }
 
@@ -579,6 +571,6 @@ onMounted(async () => {
   await loadOptions()
   if (isEdit) await loadSiswa()
   await nextTick()
-  initialSnapshot.value = snapshot()
+  markClean()
 })
 </script>

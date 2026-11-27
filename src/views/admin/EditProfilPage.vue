@@ -69,11 +69,12 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../../services/api'
 import { useAuthStore } from '../../stores/auth'
 import { useMasterResource } from '../../composables/useMasterResource'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
 import FormField from '../../components/FormField.vue'
@@ -91,21 +92,29 @@ const form = reactive({
 const localError = ref('')
 
 const { saving, fieldErrors, save } = useMasterResource('/api/users', { name: 'Profil', reload: false })
+const { markClean } = useUnsavedGuard(() => ({ name: form.name, email: form.email }), { save: persist })
+onMounted(markClean)
 
-async function submit() {
-  if (saving.value || !auth.user) return
+async function persist() {
+  if (saving.value || !auth.user) return false
   localError.value = form.name.trim() ? '' : 'Nama wajib diisi.'
-  if (localError.value) return
+  if (localError.value) return false
 
   const ok = await save({
     mode: 'edit',
     row: { id: auth.user.id },
     values: { name: form.name.trim(), email: form.email.trim() || null },
   })
-  if (!ok) return
+  if (!ok) return false
 
   const { data } = await api.get('/api/user')
   auth.setUser(data)
+  return true
+}
+
+async function submit() {
+  if (!(await persist())) return
+  markClean()
   router.push('/admin/profil')
 }
 </script>

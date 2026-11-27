@@ -32,23 +32,26 @@
     <p v-else-if="loadError" class="rounded-lg bg-red-50 p-3 text-xs text-red-600">{{ loadError }}</p>
 
     <div v-else class="flex flex-col gap-6">
-      <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
-        <div class="h-[86px] bg-blue-600"></div>
+      <section class="relative overflow-hidden rounded-2xl border border-slate-100 bg-white">
+        <div class="absolute inset-x-0 top-0 h-14 overflow-hidden bg-blue-600">
+          <span class="absolute -top-[90px] right-6 h-[180px] w-[180px] rounded-full bg-white/10"></span>
+          <span class="absolute -right-[26px] top-2.5 h-[120px] w-[120px] rounded-full bg-white/10"></span>
+        </div>
 
-        <div class="flex flex-col gap-3 px-4 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-6">
-          <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
-            <span class="-mt-10 flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-blue-600">
-              <AppIcon name="user" class="h-10 w-10" />
+        <div class="relative flex flex-col gap-3 px-4 pb-5 pt-7 sm:flex-row sm:items-end sm:gap-6 sm:px-6">
+          <span class="flex shrink-0 self-start rounded-full bg-white p-1 sm:self-auto">
+            <span class="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-blue-100 text-blue-600">
+              <AppIcon name="user" class="h-9 w-9" />
             </span>
-            <div class="min-w-0 pb-1">
-              <h2 class="break-words text-xl font-bold leading-7 tracking-[-0.02em] text-slate-900">{{ data.siswa?.nama || '—' }}</h2>
-              <p class="text-sm leading-5 text-slate-600">{{ siswaSubline }}</p>
-            </div>
+          </span>
+          <div class="flex min-w-0 flex-1 flex-col gap-1">
+            <h2 class="break-words text-lg font-semibold leading-[26px] text-slate-900">{{ data.siswa?.nama || '—' }}</h2>
+            <p class="text-xs leading-[18px] text-slate-500">{{ siswaSubline }}</p>
           </div>
 
           <span
             :class="[
-              'inline-flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4 sm:mb-1 sm:self-end',
+              'inline-flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4 sm:self-end',
               status.box,
             ]"
           >
@@ -59,7 +62,7 @@
       </section>
 
       <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <FormCard title="Perusahaan yang Dipilih" description="Pilihan siswa dari daftar perusahaan di aplikasi.">
+        <FormCard title="Perusahaan yang Dipilih" description="Dipilih siswa dari daftar perusahaan di aplikasi.">
           <div class="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
             <InfoItem icon="building" label="Nama Perusahaan" :value="data.perusahaan?.nama" />
             <InfoItem icon="pin" label="Alamat" :value="perusahaan.alamat" />
@@ -134,7 +137,7 @@
               type="submit"
               :disabled="saving"
               :class="[
-                'flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60',
+                'flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60',
                 decision === 'reject' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700',
               ]"
             >

@@ -158,6 +158,8 @@
         </div>
       </header>
 
+      <UnsavedBar />
+
       <main class="flex-1 max-md:[&>div]:!p-4">
         <router-view />
       </main>
@@ -172,6 +174,7 @@ import { useAuthStore } from '../stores/auth'
 import AppIcon from '../components/AppIcon.vue'
 import GlobalSearch from '../components/GlobalSearch.vue'
 import UserMenu from '../components/UserMenu.vue'
+import UnsavedBar from '../components/UnsavedBar.vue'
 
 const route = useRoute()
 const router = useRouter()

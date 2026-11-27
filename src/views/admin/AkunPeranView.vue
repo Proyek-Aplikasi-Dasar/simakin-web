@@ -241,9 +241,11 @@
     <ConfirmDialog
       :show="!!userToDelete"
       title="Hapus akun?"
-      :message="`Akun ${userToDelete?.name ?? ''} akan dihapus dan tidak bisa login lagi.`"
+      message="Akun ini tidak bisa login lagi. Data siswa atau guru yang terkait tidak ikut terhapus."
       :loading="deleting"
+      :done="deleteDone"
       @cancel="userToDelete = null"
+      @close="closeDelete"
       @confirm="confirmDelete"
     />
   </div>
@@ -318,6 +320,7 @@ const activeTab = computed(() => applied.role || 'semua')
 
 const userToDelete = ref(null)
 const deleting = ref(false)
+const deleteDone = ref(false)
 
 useListState('akun-peran', ['/admin/akun-peran/'], {
   snapshot: () => ({ page: page.value, applied: { ...applied } }),
@@ -417,14 +420,18 @@ function goTo(p) {
   loadUsers()
 }
 
+function closeDelete() {
+  userToDelete.value = null
+  deleteDone.value = false
+}
+
 async function confirmDelete() {
   const target = userToDelete.value
   if (!target || deleting.value) return
   deleting.value = true
   try {
-    const { data } = await api.delete(`/api/users/${target.id}`)
-    toast.show(data.message || 'Akun berhasil dihapus.')
-    userToDelete.value = null
+    await api.delete(`/api/users/${target.id}`)
+    deleteDone.value = true 
     if (rows.value.length === 1 && page.value > 1) page.value--
     await Promise.all([loadUsers(), loadCounts()])
   } catch (err) {

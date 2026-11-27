@@ -121,13 +121,14 @@ import FormField from '../../components/FormField.vue'
 import InfoItem from '../../components/InfoItem.vue'
 import InfoAlert from '../../components/InfoAlert.vue'
 import PenilaianSiswaCard from '../../components/PenilaianSiswaCard.vue'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import AppIcon from '../../components/AppIcon.vue'
 
 const props = defineProps({
   siswaId: { type: [String, Number], required: true },
   bulan: { type: [String, Number], required: true },
-  periode: { type: String, default: '' }, // contoh '2026-10' (dari query)
-  mode: { type: String, default: 'isi' }, // 'isi' | 'edit'
+  periode: { type: String, default: '' }, 
+  mode: { type: String, default: 'isi' }, 
 })
 
 const toast = useToastStore()
@@ -140,15 +141,17 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const ringkas = ref(null)
-const sikapList = ref([]) // [{ id, nama }]
-const kompetensiList = ref([]) // [{ id, kode, nama }]
+const sikapList = ref([]) 
+const kompetensiList = ref([]) 
 
-const nilai = reactive({}) // { sikap_1: '92', kompetensi_3: '90', ... }
+const nilai = reactive({}) 
 const errors = reactive({})
 
 const rekap = computed(() => ringkas.value?.rekap ?? {})
 
 const norm = (v) => String(v ?? '').trim().replace(',', '.')
+
+const { markClean } = useUnsavedGuard(() => ({ ...nilai }), { save: submit })
 
 function cek(key) {
   for (const rule of nilaiRules()) {
@@ -190,6 +193,7 @@ async function load() {
     error.value = getErrorMessage(err, 'Gagal memuat form penilaian.')
   } finally {
     loading.value = false
+    markClean()
   }
 }
 
@@ -206,7 +210,7 @@ function buildPayload() {
 }
 
 async function submit() {
-  if (saving.value || !validateAll()) return
+  if (saving.value || !validateAll()) return false
   saving.value = true
   try {
     const payload = buildPayload()
@@ -218,6 +222,7 @@ async function submit() {
   } finally {
     saving.value = false
   }
+  return false
 }
 
 onMounted(load)

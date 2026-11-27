@@ -362,12 +362,21 @@
       </section>
     </div>
 
-    <BulkApproveDialog
+    <ConfirmDialog
       :show="showBulkDialog"
-      :count="selected.length"
+      variant="primary"
+      icon="circle-check"
+      :title="`Setujui ${selected.length} pengajuan?`"
+      message="Siswa langsung ditempatkan di perusahaan pilihannya dan menerima notifikasi."
+      confirm-label="Setujui"
+      loading-label="Memproses..."
       :loading="bulkLoading"
+      :done="bulkDone"
+      :done-title="`${approvedCount} pengajuan disetujui`"
+      done-message="Status siswa menjadi Diterima dan daftar diperbarui."
       @cancel="showBulkDialog = false"
-      @confirm="approveSelected"
+      @close="closeBulk"
+      @confirm="approveSelected()"
     />
   </div>
 </template>
@@ -384,7 +393,7 @@ import StatCard from '../../components/StatCard.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import DatePicker from '../../components/DatePicker.vue'
 import SelectDropdown from '../../components/SelectDropdown.vue'
-import BulkApproveDialog from '../../components/BulkApproveDialog.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import { useListState } from '../../composables/useListState'
 
 const toast = useToastStore()
@@ -430,6 +439,13 @@ useListState('pengajuan-pkl', ['/admin/pengajuan-pkl/'], {
 const selected = ref([])
 const bulkLoading = ref(false)
 const showBulkDialog = ref(false)
+const bulkDone = ref(false)
+const approvedCount = ref(0)
+
+function closeBulk() {
+  showBulkDialog.value = false
+  bulkDone.value = false
+}
 
 function normalize(p, alamatById) {
   const jurusan = p.siswa?.jurusan?.kode || p.siswa?.jurusan?.nama
@@ -653,11 +669,12 @@ async function approveSelected(guruId = null) {
         `${approved} pengajuan disetujui, ${failed.length} gagal${detail}`,
         approved ? 'success' : 'error'
       )
+      showBulkDialog.value = false
     } else {
-      toast.show(`${approved} pengajuan disetujui.`)
+      approvedCount.value = approved
+      bulkDone.value = true
     }
 
-    showBulkDialog.value = false
     clearSelection()
     await load()
   } catch (err) {
