@@ -78,15 +78,12 @@
             :options="roleItems"
           />
 
-          <!-- Belum ada filter status di GET /api/users (akun nonaktif = soft delete, tidak ikut terdaftar) -->
           <SelectDropdown
-            model-value=""
+            v-model="draftStatus"
             class="w-full sm:w-[200px]"
             icon="circle-check"
             placeholder="Semua Status"
             :options="statusItems"
-            disabled
-            title="Belum tersedia: API belum menyediakan filter status akun"
           />
 
           <button
@@ -215,10 +212,10 @@
               <button
                 type="button"
                 :disabled="row.id === auth.user?.id"
-                :title="row.id === auth.user?.id ? 'Tidak dapat menghapus akun sendiri' : 'Hapus akun'"
-                aria-label="Hapus akun"
+                :title="row.id === auth.user?.id ? 'Tidak dapat menonaktifkan akun sendiri' : row.aktif ? 'Nonaktifkan akun' : 'Hapus akun'"
+                :aria-label="row.aktif ? 'Nonaktifkan akun' : 'Hapus akun'"
                 class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-600"
-                @click="userToDelete = row"
+                @click="askDelete(row)"
               >
                 <AppIcon name="trash" class="h-5 w-5" />
               </button>
@@ -240,8 +237,7 @@
 
     <ConfirmDialog
       :show="!!userToDelete"
-      title="Hapus akun?"
-      message="Akun ini tidak bisa login lagi. Data siswa atau guru yang terkait tidak ikut terhapus."
+      v-bind="dialogText"
       :loading="deleting"
       :done="deleteDone"
       @cancel="userToDelete = null"
@@ -252,12 +248,15 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import api, { getErrorMessage } from '../../services/api'
+import { useRouter } from 'vue-router'
+import { fetchAllPages } from '../../utils/siswa'
+import { clearRequestCache } from '../../utils/requestCache'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { ROLE_MAP, ROLE_ID_BY_NAME } from '../../constants/roles'
-import { AKUN_STATUS, formatLoginTerakhir } from '../../utils/akun'
+import { AKUN_STATUS, formatLoginTerakhir, fetchPenempatanBerjalan, pesanNonaktif, nonaktifkanAkun, guruTerikat } from '../../utils/akun'
 import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
 import StatCard from '../../components/StatCard.vue'
@@ -268,6 +267,7 @@ import SelectDropdown from '../../components/SelectDropdown.vue'
 import { useListState } from '../../composables/useListState'
 import { useSearchShortcut } from '../../composables/useSearchShortcut'
 
+const router = useRouter()
 const auth = useAuthStore()
 const toast = useToastStore()
 
@@ -276,7 +276,6 @@ const tabs = [
   { key: 'admin', label: 'Admin' },
   { key: 'guru', label: 'Guru' },
   { key: 'siswa', label: 'Siswa' },
-  { key: 'nonaktif', label: 'Nonaktif', disabled: true },
 ]
 
 const roleItems = [
@@ -286,7 +285,12 @@ const roleItems = [
   { value: 'siswa', label: 'Siswa' },
 ]
 
-const statusItems = [{ value: '', label: 'Semua Status' }]
+const statusItems = [
+  { value: '', label: 'Semua Status' },
+  { value: 'aktif', label: 'Aktif' },
+  { value: 'nonaktif', label: 'Nonaktif' },
+]
+const PER_PAGE = 20
 
 const columns = [
   { label: 'Pengguna', width: 'flex-1', align: '' },
@@ -314,13 +318,49 @@ const loadingCounts = ref(true)
 
 const draftSearch = ref('')
 const draftRole = ref('')
-const applied = reactive({ search: '', role: '' })
+const draftStatus = ref('')
+const applied = reactive({ search: '', role: '', status: '' })
 
 const activeTab = computed(() => applied.role || 'semua')
 
 const userToDelete = ref(null)
 const deleting = ref(false)
 const deleteDone = ref(false)
+const penempatan = ref(null)
+
+async function askDelete(row) {
+  userToDelete.value = row
+  penempatan.value = null
+  if (!row.aktif) return
+  let hasil
+  try {
+    hasil = await fetchPenempatanBerjalan(row.role, row.profilId)
+  } catch {
+    hasil = false
+  }
+  if (userToDelete.value?.id === row.id) penempatan.value = hasil
+}
+
+// Akun aktif: tombol sampah menonaktifkan. Akun nonaktif: tombol sampah menghapus.
+const dialogText = computed(() =>
+  userToDelete.value?.aktif === false
+    ? {
+        title: 'Hapus akun?',
+        message: 'Akun ini akan hilang dari daftar dan tidak bisa dikembalikan lewat website.',
+        confirmLabel: 'Hapus',
+        loadingLabel: 'Menghapus...',
+        doneTitle: 'Akun dihapus',
+        doneMessage: 'Akun sudah dihapus dan daftar diperbarui.',
+      }
+    : {
+        title: 'Nonaktifkan akun?',
+        message: pesanNonaktif(userToDelete.value?.role, penempatan.value),
+        confirmLabel: guruTerikat(userToDelete.value?.role, penempatan.value) ? 'Atur Penempatan' : 'Nonaktifkan',
+        loadingLabel: 'Memproses...',
+        doneTitle: 'Akun dinonaktifkan',
+        doneMessage: 'Akun sudah dinonaktifkan dan daftar diperbarui.',
+      }
+)
 
 useListState('akun-peran', ['/admin/akun-peran/'], {
   snapshot: () => ({ page: page.value, applied: { ...applied } }),
@@ -329,6 +369,7 @@ useListState('akun-peran', ['/admin/akun-peran/'], {
     Object.assign(applied, s.applied)
     draftSearch.value = s.applied.search
     draftRole.value = s.applied.role
+    draftStatus.value = s.applied.status ?? ''
   },
 })
 const searchInput = ref(null)
@@ -353,9 +394,11 @@ function normalize(u) {
     name: u.name,
     username: u.username,
     role,
+    profilId: u[role]?.id ?? null,
     sub,
     lastLogin: formatLoginTerakhir(u.last_login_at),
-    status: AKUN_STATUS[u.status] ?? AKUN_STATUS.Aktif,
+    aktif: u.status !== 'nonaktif',
+    status: u.status === 'nonaktif' ? AKUN_STATUS.Nonaktif : AKUN_STATUS.Aktif,
   }
 }
 
@@ -366,11 +409,27 @@ async function loadUsers() {
   loading.value = true
   error.value = ''
   try {
-    const params = { page: page.value }
+    const params = {}
     if (applied.search) params.search = applied.search
     if (applied.role) params.role_id = ROLE_ID_BY_NAME[applied.role]
 
-    const { data } = await api.get('/api/users', { params })
+    // GET /api/users belum punya parameter status: ambil semua halaman, saring di FE
+    if (applied.status) {
+      clearRequestCache()
+      const semua = await fetchAllPages('/api/users', params)
+      if (current !== requestId) return
+      const cocok = semua.map(normalize).filter((r) => r.aktif === (applied.status === 'aktif'))
+      meta.total = cocok.length
+      meta.last_page = Math.max(1, Math.ceil(cocok.length / PER_PAGE))
+      page.value = Math.min(page.value, meta.last_page)
+      const awal = (page.value - 1) * PER_PAGE
+      rows.value = cocok.slice(awal, awal + PER_PAGE)
+      meta.from = cocok.length ? awal + 1 : 0
+      meta.to = awal + rows.value.length
+      return
+    }
+
+    const { data } = await api.get('/api/users', { params: { ...params, page: page.value } })
     if (current !== requestId) return
 
     rows.value = data.data.map(normalize)
@@ -402,9 +461,19 @@ async function loadCounts() {
   loadingCounts.value = false
 }
 
+// Filter dropdown langsung jalan; pencarian teks lewat tombol Terapkan / Enter
+watch([draftRole, draftStatus], () => {
+  if (draftRole.value !== applied.role || draftStatus.value !== applied.status) applyDropdowns()
+})
+
 function applyFilters() {
   applied.search = draftSearch.value.trim()
+  applyDropdowns()
+}
+
+function applyDropdowns() {
   applied.role = draftRole.value
+  applied.status = draftStatus.value
   page.value = 1
   loadUsers()
 }
@@ -428,11 +497,26 @@ function closeDelete() {
 async function confirmDelete() {
   const target = userToDelete.value
   if (!target || deleting.value) return
+  // tunggu pengecekan penempatan selesai
+  if (target.aktif && ['guru', 'siswa'].includes(target.role) && penempatan.value === null) return
+  if (target.aktif && guruTerikat(target.role, penempatan.value)) {
+    userToDelete.value = null
+    router.push('/admin/lokasi-penempatan')
+    return
+  }
   deleting.value = true
   try {
-    await api.delete(`/api/users/${target.id}`)
-    deleteDone.value = true 
-    if (rows.value.length === 1 && page.value > 1) page.value--
+    if (target.aktif) {
+      if (!(await nonaktifkanAkun(target.id, target.role, target.profilId))) {
+        toast.show('Akun nonaktif, tetapi penempatan PKL gagal dibatalkan. Batalkan di Lokasi & Penempatan.', 'error')
+      }
+    } else {
+      await api.delete(`/api/users/${target.id}`)
+      // Baris terakhir di halaman ini terhapus: mundur satu halaman
+      if (rows.value.length === 1 && page.value > 1) page.value -= 1
+    }
+    deleteDone.value = true
+    
     await Promise.all([loadUsers(), loadCounts()])
   } catch (err) {
     const status = err.response?.status

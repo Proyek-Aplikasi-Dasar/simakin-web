@@ -54,7 +54,7 @@
         </div>
 
         <form class="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6" @submit.prevent="applyFilters">
-          <label class="flex h-10 w-full min-w-0 items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-100 px-3 focus-within:ring-2 focus-within:ring-blue-200 sm:min-w-[240px] sm:flex-1">
+          <label class="flex h-10 w-full min-w-0 items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-100 px-3 focus-within:ring-2 focus-within:ring-blue-200 sm:min-w-[260px] sm:flex-[2]">
             <AppIcon name="search" class="h-5 w-5 shrink-0 text-slate-400" />
             <input
               ref="searchInput"
@@ -66,14 +66,14 @@
             <span class="hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-medium leading-[14px] text-slate-500 md:block">Ctrl K</span>
           </label>
 
-          <label class="flex h-10 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600 focus-within:ring-2 focus-within:ring-blue-200 sm:w-[200px]">
+          <label class="flex h-10 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600 focus-within:ring-2 focus-within:ring-blue-200 sm:w-auto sm:min-w-[160px] sm:flex-1">
             <AppIcon name="calendar" class="h-4 w-4 shrink-0 text-slate-400" />
             <DatePicker v-model="draft.tanggal" bare class="min-w-0 flex-1" />
           </label>
 
           <SelectDropdown
             v-model="draft.kelas"
-            class="w-full sm:w-[200px]"
+            class="w-full sm:w-auto sm:min-w-[160px] sm:flex-1"
             icon="users"
             placeholder="Semua Kelas"
             :options="kelasItems"
@@ -81,7 +81,7 @@
 
           <SelectDropdown
             v-model="draft.perusahaan"
-            class="w-full sm:w-[200px]"
+            class="w-full sm:w-auto sm:min-w-[160px] sm:flex-1"
             icon="building"
             placeholder="Semua Perusahaan"
             :options="perusahaanItems"
@@ -106,7 +106,8 @@
           :per-page="PAGE_SIZE"
           :loading="loading"
           entity="siswa"
-          actions-width="w-[122px]"
+          actions-width="w-[72px]"
+          sticky-actions
         >
           <template #cell-nama="{ row }">
             <div class="flex min-w-0 items-center gap-2.5">
@@ -132,7 +133,7 @@
           <template #cell-tempat="{ row }">
             <div class="flex min-w-0 items-center gap-1.5">
               <AppIcon :name="row.pakaiKeterangan ? 'file-text' : 'building'" class="h-3.5 w-3.5 shrink-0 text-slate-400" />
-              <span class="sm:truncate">{{ row.tempat }}</span>
+              <span class="min-w-0 break-words">{{ row.tempat }}</span>
             </div>
           </template>
 
@@ -144,15 +145,6 @@
               title="Lihat detail presensi"
             >
               <AppIcon name="eye" class="h-5 w-5" />
-            </router-link>
-            <router-link
-              v-if="!row.absensiId"
-              :to="`/guru/presensi-siswa/tambah?siswa_id=${row.siswaId}&tanggal=${applied.tanggal}`"
-              class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              aria-label="Tambah presensi"
-              title="Tambah presensi manual"
-            >
-              <AppIcon name="pencil" class="h-5 w-5" />
             </router-link>
           </template>
         </AdminTable>
@@ -182,11 +174,11 @@ const PAGE_SIZE = 9
 // lebar kolom udah include padding 16px
 const columns = [
   { key: 'nama', label: 'Nama Siswa' },
-  { key: 'nis', label: 'NIS', width: 'w-[88px]' },
-  { key: 'tanggal', label: 'Tanggal', width: 'w-[108px]' },
-  { key: 'jam', label: 'Waktu Kirim', width: 'w-[112px]' },
+  { key: 'nis', label: 'NIS', width: 'w-[80px]' },
+  { key: 'tanggal', label: 'Tanggal', width: 'w-[96px]' },
+  { key: 'jam', label: 'Waktu Kirim', width: 'w-[100px]' },
   { key: 'status', label: 'Status', width: 'w-[144px]' },
-  { key: 'tempat', label: 'Tempat PKL / Keterangan', width: 'w-[216px]' },
+  { key: 'tempat', label: 'Tempat PKL / Keterangan', width: 'w-[192px]' },
 ]
 
 const auth = useAuthStore()

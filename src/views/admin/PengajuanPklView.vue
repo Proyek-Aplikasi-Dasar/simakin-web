@@ -7,12 +7,12 @@
     >
       <button
         type="button"
-        disabled
-        title="Menunggu endpoint BE"
-        class="flex cursor-not-allowed items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 opacity-60"
+        :disabled="exporting"
+        class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+        @click="runExport('/api/pengajuan-pkl/export', 'pengajuan-pkl')"
       >
         <AppIcon name="file-text" class="h-5 w-5" />
-        Export Excel
+        {{ exporting ? 'Mengunduh…' : 'Export Excel' }}
       </button>
 
       <router-link
@@ -382,6 +382,8 @@
 </template>
 
 <script setup>
+import { useExport } from '../../composables/useExport'
+const { exporting, runExport } = useExport()
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import api, { getErrorMessage } from '../../services/api'
 import { useToastStore } from '../../stores/toast'

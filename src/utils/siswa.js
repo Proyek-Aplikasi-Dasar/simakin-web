@@ -63,6 +63,8 @@ export const PKL_STATUS = {
   aktif: { label: 'Aktif', box: 'border-emerald-200 bg-emerald-50 text-emerald-700', dot: 'bg-emerald-700' },
   belum: { label: 'Belum Ditempatkan', box: 'border-yellow-200 bg-yellow-50 text-yellow-700', dot: 'bg-yellow-700' },
   selesai: { label: 'Selesai', box: 'border-blue-200 bg-blue-50 text-blue-700', dot: 'bg-blue-700' },
+  dibatalkan: { label: 'PKL Dibatalkan', box: 'border-red-100 bg-red-50 text-red-700', dot: 'bg-red-700' },
+  nonaktif: { label: 'Akun Nonaktif', box: 'border-slate-200 bg-slate-100 text-slate-500', dot: 'bg-slate-400' },
 }
 
 export const ABSEN_STATUS = {

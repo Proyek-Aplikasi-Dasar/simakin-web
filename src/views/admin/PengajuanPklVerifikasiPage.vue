@@ -183,6 +183,7 @@ import { useRouter } from 'vue-router'
 import api, { getErrorMessage } from '../../services/api'
 import { useToastStore } from '../../stores/toast'
 import { fetchAllPages, formatDate } from '../../utils/siswa'
+import { ROLE_ID_BY_NAME } from '../../constants/roles'
 import { PENGAJUAN_STATUS, formatWaktu, sumberPilihanLabel } from '../../utils/pengajuan'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
@@ -208,6 +209,7 @@ const perusahaan = ref({})
 const gelombang = ref(null)
 const lokasiList = ref([])
 const guruList = ref([])
+const akunAktif = ref(new Set())
 
 const decision = ref('')
 const guruId = ref('')
@@ -257,10 +259,14 @@ const kuotaTersisa = computed(() => {
 })
 
 const guruOptions = computed(() =>
-  guruList.value.map((g) => ({
-    value: g.id,
-    label: g.user?.name ?? '—',
-  }))
+  guruList.value.map((g) => {
+    const aktif = akunAktif.value.has(g.user_id)
+    return {
+      value: g.id,
+      label: `${g.user?.name ?? '—'}${aktif ? '' : ' (Nonaktif)'}`,
+      disabled: !aktif,
+    }
+  })
 )
 
 const guruHint = computed(() =>
@@ -295,7 +301,7 @@ async function load() {
   }
 
   const d = data.value
-  const [siswaRes, perusahaanRes, gelombangRes, lokasiRes, guruRes] = await Promise.allSettled([
+  const [siswaRes, perusahaanRes, gelombangRes, lokasiRes, guruRes, userGuruRes] = await Promise.allSettled([
     d.siswa?.id ? api.get(`/api/siswa/${d.siswa.id}`) : Promise.reject(),
     d.perusahaan?.id ? api.get(`/api/perusahaan/${d.perusahaan.id}`) : Promise.reject(),
     d.gelombang?.id ? api.get(`/api/gelombang/${d.gelombang.id}`) : Promise.reject(),
@@ -303,6 +309,8 @@ async function load() {
       ? fetchAllPages('/api/lokasi-pkl', { perusahaan_id: d.perusahaan.id, gelombang_id: d.gelombang.id })
       : Promise.reject(),
     d.status === 'pending' ? fetchAllPages('/api/guru') : Promise.resolve([]),
+    // /api/guru ga bawa status akun, ambil dari /api/users
+    d.status === 'pending' ? fetchAllPages('/api/users', { role_id: ROLE_ID_BY_NAME.guru }) : Promise.resolve([]),
   ])
 
   if (siswaRes.status === 'fulfilled') siswa.value = siswaRes.value.data.data
@@ -310,6 +318,9 @@ async function load() {
   if (gelombangRes.status === 'fulfilled') gelombang.value = gelombangRes.value.data.data
   if (lokasiRes.status === 'fulfilled') lokasiList.value = lokasiRes.value
   if (guruRes.status === 'fulfilled') guruList.value = guruRes.value
+  if (userGuruRes.status === 'fulfilled') {
+    akunAktif.value = new Set(userGuruRes.value.filter((u) => u.status !== 'nonaktif').map((u) => u.id))
+  }
 
   loading.value = false
 }

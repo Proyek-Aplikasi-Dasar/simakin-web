@@ -13,12 +13,12 @@
           :aria-labelledby="titleId"
           tabindex="-1"
           :class="[
-            'flex max-h-[90vh] w-full flex-col rounded-xl bg-white shadow-lg outline-none',
+            'flex max-h-[90dvh] w-full flex-col rounded-xl bg-white shadow-lg outline-none',
             SIZES[size] ?? SIZES.md,
           ]"
           @keydown="onKeydown"
         >
-          <header class="flex items-center justify-between gap-4 px-6 pb-4 pt-6">
+          <header class="flex items-center justify-between gap-4 px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
             <h2 :id="titleId" class="text-lg font-semibold">{{ title }}</h2>
             <button
               type="button"
@@ -30,11 +30,11 @@
             </button>
           </header>
 
-          <div data-modal-body class="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+          <div data-modal-body class="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6 sm:pb-6">
             <slot />
           </div>
 
-          <footer v-if="$slots.footer" class="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
+          <footer v-if="$slots.footer" class="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-4 py-4 sm:px-6">
             <slot name="footer" />
           </footer>
         </div>

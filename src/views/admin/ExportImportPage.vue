@@ -253,18 +253,18 @@ const templates = [
 ]
 
 const exportData = [
-  { label: 'Data Siswa PKL', icon: 'users', tone: 'blue' },
-  { label: 'Data Guru Pembimbing', icon: 'user-check', tone: 'blue' },
-  { label: 'Data Perusahaan Mitra', icon: 'building', tone: 'amber' },
+  { label: 'Data Siswa PKL', icon: 'users', tone: 'blue', endpoint: '/api/siswa/export', file: 'siswa' },
+  { label: 'Data Guru Pembimbing', icon: 'user-check', tone: 'blue', endpoint: '/api/guru/export', file: 'guru' },
+  { label: 'Data Perusahaan Mitra', icon: 'building', tone: 'amber', endpoint: '/api/perusahaan/export', file: 'perusahaan' },
   { label: 'Program Studi', icon: 'cap', tone: 'blue', endpoint: '/api/jurusan/export', file: 'jurusan' },
-  { label: 'Kompetensi (KI/KD)', icon: 'clipboard-list', tone: 'blue' },
+  { label: 'Kompetensi (KI/KD)', icon: 'clipboard-list', tone: 'blue', endpoint: '/api/kompetensi/export', file: 'kompetensi' },
   { label: 'Gelombang PKL', icon: 'calendar-check', tone: 'green', endpoint: '/api/gelombang/export', file: 'gelombang' },
-  { label: 'Soft Skill', icon: 'award', tone: 'amber' },
-  { label: 'Lokasi & Penempatan', icon: 'pin', tone: 'blue', hint: 'Penempatan siswa per perusahaan' },
+  { label: 'Soft Skill', icon: 'award', tone: 'amber', endpoint: '/api/sikap/export', file: 'sikap' },
+  { label: 'Lokasi & Penempatan', icon: 'pin', tone: 'blue', hint: 'Penempatan siswa per perusahaan', endpoint: '/api/lokasi-pkl/export', file: 'lokasi-penempatan' },
 ]
 
 const exportReports = [
-  { label: 'Pengajuan PKL', icon: 'clipboard-list', tone: 'blue', hint: 'Semua status pengajuan' },
+  { label: 'Pengajuan PKL', icon: 'clipboard-list', tone: 'blue', hint: 'Semua status pengajuan', endpoint: '/api/pengajuan-pkl/export', file: 'pengajuan-pkl' },
   { label: 'Presensi Siswa', icon: 'clipboard-check', tone: 'blue', endpoint: '/api/absensi/export', file: 'presensi-siswa' },
   { label: 'Jurnal Harian', icon: 'file', tone: 'blue' },
   { label: 'Rekap Presensi & Jurnal', icon: 'chart', tone: 'blue' },

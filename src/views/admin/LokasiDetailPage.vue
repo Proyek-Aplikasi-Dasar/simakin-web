@@ -221,6 +221,7 @@ import api, { getErrorMessage } from '../../services/api'
 import { fetchAllPages, formatDate, toIso, ABSEN_STATUS } from '../../utils/siswa'
 import { LOKASI_NEXT, MEMAKAI_KUOTA, terisiOf } from '../../utils/lokasi'
 import { useToastStore } from '../../stores/toast'
+import { fetchProfilNonaktif } from '../../utils/akun'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -234,6 +235,7 @@ const loadError = ref('')
 const data = ref({})
 const penempatan = ref([])
 const gelombangList = ref([])
+const guruNonaktif = ref(new Set())
 const absensiMinggu = ref([])
 
 const busyId = ref(null)
@@ -249,7 +251,15 @@ const kuotaText = computed(() => {
   return data.value.kuota != null ? `${terisi} / ${data.value.kuota} siswa` : `${terisi} siswa (tanpa batas)`
 })
 
-const guruText = computed(() => [...new Set(aktifList.value.map((l) => l.guru?.nama).filter(Boolean))].join(', '))
+const guruText = computed(() =>
+  [
+    ...new Set(
+      aktifList.value
+        .filter((l) => l.guru?.nama)
+        .map((l) => `${l.guru.nama}${guruNonaktif.value.has(l.guru.id) ? ' (Nonaktif)' : ''}`)
+    ),
+  ].join(', ')
+)
 
 const gelombangText = computed(() =>
   [...new Set(aktifList.value.map((l) => l.gelombang && `${l.gelombang.nama} ${l.gelombang.tahun_ajaran}`).filter(Boolean))].join(', ')
@@ -337,6 +347,9 @@ async function load() {
     data.value = p.data.data
     penempatan.value = l
     loadTambahan()
+    fetchProfilNonaktif('guru')
+      .then((ids) => (guruNonaktif.value = ids))
+      .catch(() => {})
   } catch (err) {
     loadError.value =
       err.response?.status === 404 ? 'Lokasi tidak ditemukan.' : getErrorMessage(err, 'Gagal memuat data.')

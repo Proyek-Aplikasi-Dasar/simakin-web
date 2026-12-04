@@ -38,7 +38,7 @@
               placeholder="Pilih siswa"
               searchable
               :options="siswaOptions"
-              :hint="isEdit ? 'Pilih untuk berpindah ke penempatan siswa lain di perusahaan ini.' : 'Hanya siswa yang belum ditempatkan.'"
+              :hint="isEdit ? (guruFilter ? 'Pilih untuk berpindah ke penempatan siswa lain yang dibimbing guru ini.' : 'Pilih untuk berpindah ke penempatan siswa lain di perusahaan ini.') : 'Siswa nonaktif tampil abu-abu dan tidak bisa dipilih.'"
               :error="local.siswa || fieldErrors.siswa_id || ''"
               @update:model-value="onPilihSiswa"
             />
@@ -62,7 +62,7 @@
               label="Guru Pembimbing"
               placeholder="Pilih guru pembimbing"
               searchable
-              :options="options.guru"
+              :options="guruOptions"
               :error="fieldErrors.guru_id || ''"
             />
 
@@ -181,6 +181,7 @@ import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api, { getErrorMessage } from '../../services/api'
 import { fetchAllPages } from '../../utils/siswa'
+import { ROLE_ID_BY_NAME } from '../../constants/roles'
 import { terisiOf, MEMAKAI_KUOTA, LOKASI_BADGE } from '../../utils/lokasi'
 import { useToastStore } from '../../stores/toast'
 import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
@@ -198,11 +199,15 @@ const router = useRouter()
 const toast = useToastStore()
 
 const isEdit = !!props.id
-const pageTitle = isEdit ? 'Edit Penempatan' : 'Tambah Penempatan'
+// ?mode=edit: dibuka dari ikon pensil di daftar (perusahaan belum punya penempatan, jadi secara teknis masih create)
+const pageTitle = isEdit || route.query.mode === 'edit' ? 'Edit Penempatan' : 'Tambah Penempatan'
 const preselect = route.query.perusahaan_id ? String(route.query.perusahaan_id) : ''
 const LIST_PATH = '/admin/lokasi-penempatan'
 const fromDetail = route.query.from === 'detail'
-const backTo = ref(fromDetail && preselect ? `${LIST_PATH}/${preselect}` : LIST_PATH)
+// ?back=/admin/...: halaman asal (mis. edit akun guru). ?guru_id: dropdown siswa berisi semua siswa guru tsb.
+const backParam = typeof route.query.back === 'string' && route.query.back.startsWith('/admin/') ? route.query.back : ''
+const guruFilter = route.query.guru_id ? String(route.query.guru_id) : ''
+const backTo = ref(backParam || (fromDetail && preselect ? `${LIST_PATH}/${preselect}` : LIST_PATH))
 
 const form = reactive({
   siswa_id: '',
@@ -218,7 +223,12 @@ const needGelombang = ref(false)
 const origSiswaId = ref('')
 const siswaAll = ref([])
 const siswaPlaced = ref(new Set())
-const options = reactive({ perusahaan: [], guru: [], gelombang: [] })
+const options = reactive({ perusahaan: [], gelombang: [] })
+const guruAll = ref([])
+const origGuruId = ref('')
+// ID user guru & siswa yang akunnya aktif. Akun nonaktif/terhapus tidak masuk.
+const akunAktif = ref(new Set())
+const isAkunAktif = (profil) => akunAktif.value.has(profil.user_id)
 
 const loadingData = ref(true)
 const loadError = ref('')
@@ -266,17 +276,47 @@ const siswaOptions = computed(() => {
   if (!isEdit) {
     return siswaAll.value
       .filter((s) => !siswaPlaced.value.has(s.id))
-      .map((s) => ({ value: String(s.id), label: `${s.user?.name ?? '—'} · ${s.nis}` }))
+      .map((s) => {
+        const aktif = isAkunAktif(s)
+        return {
+          value: String(s.id),
+          label: `${s.user?.name ?? '—'} · ${s.nis}${aktif ? '' : ' (Nonaktif)'}`,
+          disabled: !aktif,
+        }
+      })
   }
   const opts = siblings.value
     .filter((l) => l.siswa?.id && (MEMAKAI_KUOTA.includes(l.status) || String(l.id) === String(props.id)))
-    .map((l) => ({ value: String(l.siswa.id), label: `${l.siswa.nama ?? '—'} · ${l.siswa.nis ?? '—'}` }))
+    .map((l) => {
+      const s = siswaMap.value.get(String(l.siswa.id))
+      const aktif = !!s && isAkunAktif(s)
+      const cur = String(l.siswa.id) === origSiswaId.value
+      return {
+        value: String(l.siswa.id),
+        label: `${l.siswa.nama ?? '—'} · ${l.siswa.nis ?? '—'}${aktif ? '' : ' (Nonaktif)'}`,
+        disabled: !aktif && !cur,
+      }
+    })
   const cur = siswaMap.value.get(origSiswaId.value)
   if (cur && !opts.some((o) => o.value === origSiswaId.value)) {
-    opts.unshift({ value: origSiswaId.value, label: `${cur.user?.name ?? '—'} · ${cur.nis}` })
+    const tanda = isAkunAktif(cur) ? '' : ' (Nonaktif)'
+    opts.unshift({ value: origSiswaId.value, label: `${cur.user?.name ?? '—'} · ${cur.nis}${tanda}` })
   }
   return opts
 })
+
+const guruOptions = computed(() => [
+  { value: 'none', label: 'Belum ditentukan' },
+  ...guruAll.value.map((g) => {
+    const aktif = isAkunAktif(g)
+    return {
+      value: String(g.id),
+      label: `${g.user?.name ?? '—'}${aktif ? '' : ' (Nonaktif)'}`,
+      // guru yg udah terpasang tetap bisa kepilih biar edit ga error
+      disabled: !aktif && String(g.id) !== origGuruId.value,
+    }
+  }),
+])
 
 function onPilihSiswa(value) {
   if (!isEdit) {
@@ -361,20 +401,21 @@ async function loadPerusahaan() {
 watch(() => form.perusahaan_id, loadPerusahaan)
 
 async function loadOptions() {
-  const [p, g, gel, sis, lokasi] = await Promise.all([
+  const [p, g, gel, sis, lokasi, userGuru, userSiswa] = await Promise.all([
     fetchAllPages('/api/perusahaan', isEdit ? {} : { kuota_tersedia: 1 }),
     fetchAllPages('/api/guru'),
     api.get('/api/gelombang'),
     fetchAllPages('/api/siswa'),
     fetchAllPages('/api/lokasi-pkl'),
+    // /api/guru & /api/siswa tidak membawa status akun, jadi diambil dari /api/users
+    fetchAllPages('/api/users', { role_id: ROLE_ID_BY_NAME.guru }),
+    fetchAllPages('/api/users', { role_id: ROLE_ID_BY_NAME.siswa }),
   ])
+  akunAktif.value = new Set([...userGuru, ...userSiswa].filter((u) => u.status !== 'nonaktif').map((u) => u.id))
   siswaAll.value = sis
   siswaPlaced.value = new Set(lokasi.filter((l) => l.siswa?.id && l.status !== 'cancelled').map((l) => l.siswa.id))
   options.perusahaan = p.map((x) => ({ value: String(x.id), label: x.nama }))
-  options.guru = [
-    { value: 'none', label: 'Belum ditentukan' },
-    ...g.map((x) => ({ value: String(x.id), label: x.user?.name ?? '—' })),
-  ]
+  guruAll.value = g
   options.gelombang = (gel.data.data ?? []).map((x) => ({ value: String(x.id), label: `${x.nama} — ${x.tahun_ajaran}` }))
 
   if (!isEdit && form.perusahaan_id && !options.perusahaan.some((o) => o.value === form.perusahaan_id)) {
@@ -389,17 +430,22 @@ async function loadPenempatan() {
   origSiswaId.value = l.siswa?.id ? String(l.siswa.id) : ''
   form.siswa_id = origSiswaId.value
   form.perusahaan_id = l.perusahaan ? String(l.perusahaan.id) : ''
-  form.guru_id = l.guru ? String(l.guru.id) : 'none'
+  origGuruId.value = l.guru ? String(l.guru.id) : ''
+  form.guru_id = origGuruId.value || 'none'
   form.gelombang_id = l.gelombang ? String(l.gelombang.id) : ''
   form.tanggal_mulai = l.tanggal_mulai ?? ''
   form.tanggal_selesai = l.tanggal_selesai ?? ''
   form.pembimbing_industri = l.pembimbing_industri ?? ''
   form.koordinat = formatKoordinat(l.latitude, l.longitude)
   prefilledFor = form.perusahaan_id
-  backTo.value = fromDetail && l.perusahaan ? `${LIST_PATH}/${l.perusahaan.id}` : LIST_PATH
+  backTo.value = backParam || (fromDetail && l.perusahaan ? `${LIST_PATH}/${l.perusahaan.id}` : LIST_PATH)
 
   try {
-    siblings.value = l.perusahaan ? await fetchAllPages('/api/lokasi-pkl', { perusahaan_id: l.perusahaan.id }) : []
+    siblings.value = guruFilter
+      ? await fetchAllPages('/api/lokasi-pkl', { guru_id: guruFilter })
+      : l.perusahaan
+        ? await fetchAllPages('/api/lokasi-pkl', { perusahaan_id: l.perusahaan.id })
+        : []
   } catch {
     siblings.value = []
   }

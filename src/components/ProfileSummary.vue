@@ -14,7 +14,10 @@
 
       <div class="flex min-w-0 flex-1 flex-col gap-1 self-stretch sm:self-auto">
         <template v-if="name">
-          <h2 class="truncate text-lg font-semibold leading-[26px] text-slate-900">{{ name }}</h2>
+          <h2 class="truncate text-lg font-semibold leading-[26px] text-slate-900">
+            <router-link v-if="nameTo" :to="nameTo" :title="nameTitle" class="hover:text-blue-600 hover:underline">{{ name }}</router-link>
+            <template v-else>{{ name }}</template>
+          </h2>
           <p class="truncate text-xs leading-[18px] text-slate-500">{{ subline }}</p>
         </template>
         <template v-else>
@@ -41,5 +44,7 @@ import AppIcon from './AppIcon.vue'
 defineProps({
   name: { type: String, default: '' },
   subline: { type: String, default: '' },
+  nameTo: { type: [String, Object], default: null },
+  nameTitle: { type: String, default: '' },
 })
 </script>

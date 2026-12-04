@@ -52,12 +52,14 @@
             role="option"
             :aria-selected="isSelected(o)"
             :data-index="i"
+            :aria-disabled="o.disabled ? 'true' : undefined"
             :class="[
-              'flex cursor-pointer items-center gap-2 px-3 py-2 text-xs',
-              isSelected(o) ? 'bg-blue-50 font-semibold text-blue-600' : 'text-slate-700',
-              i === activeIndex && !isSelected(o) ? 'bg-slate-100' : '',
+              'flex items-center gap-2 px-3 py-2 text-xs',
+              o.disabled ? 'cursor-default text-slate-400' : 'cursor-pointer',
+              isSelected(o) ? 'bg-blue-50 font-semibold text-blue-600' : o.disabled ? '' : 'text-slate-700',
+              i === activeIndex && !isSelected(o) && !o.disabled ? 'bg-slate-100' : '',
             ]"
-            @mouseenter="activeIndex = i"
+            @mouseenter="!o.disabled && (activeIndex = i)"
             @mousedown.prevent
             @click="choose(o)"
           >
@@ -202,6 +204,7 @@ function toggle() {
 }
 
 function choose(o) {
+  if (o.disabled) return
   emit('update:modelValue', o.value)
   close(true)
 }
@@ -209,7 +212,12 @@ function choose(o) {
 function move(step) {
   const n = filtered.value.length
   if (!n) return
-  activeIndex.value = (activeIndex.value + step + n) % n
+  let next = activeIndex.value
+  for (let k = 0; k < n; k++) {
+    next = (next + step + n) % n
+    if (!filtered.value[next].disabled) break
+  }
+  activeIndex.value = next
   nextTick(scrollActiveIntoView)
 }
 

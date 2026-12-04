@@ -13,7 +13,7 @@
           :aria-labelledby="titleId"
           :aria-describedby="descId"
           tabindex="-1"
-          class="flex w-full max-w-[440px] flex-col gap-4 rounded-2xl bg-white p-6 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.18)] outline-none"
+          class="flex max-h-[90dvh] w-full max-w-[440px] flex-col gap-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.18)] outline-none sm:p-6"
           @keydown="onKeydown"
         >
           <span :class="['flex h-12 w-12 shrink-0 items-center justify-center rounded-full', style.badge]">
@@ -27,7 +27,7 @@
             <p :id="descId" class="text-sm leading-5 text-slate-600">{{ done ? doneMessage : message }}</p>
           </div>
 
-          <div class="flex justify-end gap-3">
+          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3 max-sm:[&>button]:w-full max-sm:[&>button]:justify-center">
             <template v-if="done">
               <button
                 type="button"

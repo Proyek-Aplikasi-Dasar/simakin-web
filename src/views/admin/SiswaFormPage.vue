@@ -106,18 +106,6 @@
               :error="err('gelombang_id')"
             />
           </div>
-
-          <template #footer>
-            <router-link :to="backTo" class="px-3 text-sm font-semibold text-blue-600">Batal</router-link>
-            <button
-              type="submit"
-              :disabled="saving"
-              class="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <AppIcon name="save" class="h-4 w-4" />
-              {{ saving ? 'Menyimpan…' : 'Simpan Data Siswa' }}
-            </button>
-          </template>
         </FormCard>
       </div>
 
@@ -177,6 +165,18 @@
             />
           </div>
         </FormCard>
+      </div>
+
+      <div class="flex items-center justify-end gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-4 sm:px-6 xl:col-start-1">
+        <router-link :to="backTo" class="px-3 text-sm font-semibold text-blue-600">Batal</router-link>
+        <button
+          type="submit"
+          :disabled="saving"
+          class="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <AppIcon name="save" class="h-4 w-4" />
+          {{ saving ? 'Menyimpan…' : 'Simpan Data Siswa' }}
+        </button>
       </div>
     </form>
 

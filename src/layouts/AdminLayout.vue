@@ -9,7 +9,7 @@
 
     <aside
       :class="[
-        'fixed inset-y-0 left-0 z-40 flex h-screen w-[272px] shrink-0 flex-col gap-4 border-r border-slate-200 bg-white py-5 transition-transform duration-200 lg:sticky lg:inset-y-auto lg:top-0 lg:z-auto lg:translate-x-0 print:hidden',
+        'fixed inset-y-0 left-0 z-40 flex h-screen w-[272px] max-w-[85vw] shrink-0 flex-col gap-4 border-r border-slate-200 bg-white py-5 transition-transform duration-200 max-lg:h-auto [@media(max-height:760px)]:gap-3 [@media(max-height:760px)]:py-4 lg:sticky lg:inset-y-auto lg:top-0 lg:z-auto lg:translate-x-0 print:hidden',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full',
       ]"
     >
@@ -21,7 +21,7 @@
         </div>
       </div>
 
-      <nav class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-4 [scrollbar-width:thin] [&>*]:shrink-0">
+      <nav class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-4 pb-2 [scrollbar-width:thin] [&>*]:shrink-0">
         <template v-for="group in menu" :key="group.title">
           <p class="pb-1 pl-2.5 pt-3 text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500">
             {{ group.title }}
@@ -36,7 +36,7 @@
               :title="item.to ? undefined : 'Segera hadir'"
               @click="item.children ? toggle(item) : undefined"
               :class="[
-                'relative flex h-11 w-full items-center gap-3 rounded-xl pl-1.5 pr-2.5 text-sm',
+                'relative flex h-11 w-full items-center gap-3 rounded-xl pl-1.5 pr-2.5 text-sm [@media(max-height:760px)]:h-10',
                 isActive(item) ? 'bg-blue-600 font-semibold text-white' : 'font-medium text-slate-600',
                 item.to ? (isActive(item) ? '' : 'hover:bg-slate-100') : 'cursor-not-allowed opacity-60',
               ]"
@@ -77,7 +77,7 @@
                 :to="child.to"
                 :title="child.to ? undefined : 'Segera hadir'"
                 :class="[
-                  'flex min-h-9 items-center gap-2 rounded-xl py-1.5 pl-[18px] pr-2 text-sm leading-5',
+                  'flex min-h-9 items-center gap-2 rounded-xl py-1.5 pl-[18px] pr-2 text-sm leading-5 [@media(max-height:760px)]:min-h-8',
                   child.to && route.path.startsWith(child.to)
                     ? 'bg-blue-50 font-semibold text-blue-600'
                     : child.to
@@ -272,12 +272,14 @@ const searchMenu = menu.flatMap((g) =>
 
 const openGroups = ref({})
 
+const isDesktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+
 function childActive(item) {
   return (item.children ?? []).some((c) => typeof c !== 'string' && c.to && route.path.startsWith(c.to))
 }
 
 function isOpen(item) {
-  return openGroups.value[item.label] ?? true
+  return openGroups.value[item.label] ?? (isDesktop || childActive(item))
 }
 
 function toggle(item) {

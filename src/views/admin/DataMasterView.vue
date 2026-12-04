@@ -75,7 +75,7 @@
         v-else-if="activeTab.key === 'gelombang'"
         key="gelombang"
         title="Data Gelombang PKL"
-        subtitle="Gelombang aktif menentukan siswa yang bisa presensi dan mengisi jurnal."
+        subtitle="Hanya satu gelombang yang bisa aktif; mengaktifkan satu otomatis menonaktifkan yang lain. Gelombang aktif menentukan siswa yang bisa presensi dan mengisi jurnal."
         entity="gelombang"
         base-path="/admin/data-master/gelombang"
         :columns="gelombangColumns"
@@ -87,9 +87,9 @@
         delete-message="Gelombang yang sudah punya penempatan siswa tidak bisa dihapus."
       >
         <template #cell-praktik="{ row }">
-          <span class="inline-flex items-center gap-1.5">
+          <span class="flex min-w-0 items-center gap-1.5" :title="row.praktik">
             <AppIcon name="calendar" class="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            <span class="truncate">{{ row.praktik }}</span>
+            <span class="min-w-0 truncate">{{ row.praktik }}</span>
           </span>
         </template>
       </MasterTab>
@@ -117,9 +117,9 @@
           </div>
         </template>
         <template #cell-alamat="{ row }">
-          <span class="inline-flex items-center gap-1.5">
+          <span class="flex min-w-0 items-center gap-1.5" :title="row.alamat || undefined">
             <AppIcon name="pin" class="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            <span class="truncate">{{ row.alamat || '—' }}</span>
+            <span class="min-w-0 truncate">{{ row.alamat || '—' }}</span>
           </span>
         </template>
       </MasterTab>
@@ -384,12 +384,24 @@ const sekali = (nama, fn) => (tugas[nama] ??= fn())
 const muatJurusan = () => sekali('jurusan', () => jurusan.load())
 const muatKompetensi = () => sekali('kompetensi', () => kompetensi.load())
 
+// Jumlah kompetensi per program studi dihitung dari daftar kompetensi yang sudah dimuat (1 pass),
+// bukan 1 request per baris.
+function hitungKompetensiPerJurusan() {
+  const map = Object.fromEntries(jurusan.rows.map((j) => [j.id, kompetensi.rows.length ? 0 : false]))
+  for (const k of kompetensi.rows) {
+    const id = k.jurusan_id ?? k.jurusan?.id
+    if (id in map) map[id]++
+  }
+  kompetensiJurusan.value = map
+}
+
 function muatTab(key) {
   if (key === 'jurusan') {
+    // Daftar jurusan & kompetensi dimuat paralel. Hitungan siswa: 1 request/baris (BE belum punya siswa_count).
     muatJurusan().then(() => {
       hitungPerBaris(jurusan.rows, siswaJurusan, (id) => totalDari('/api/siswa', { jurusan_id: id }))
-      hitungPerBaris(jurusan.rows, kompetensiJurusan, (id) => totalDari('/api/kompetensi', { jurusan_id: id }))
     })
+    Promise.allSettled([muatJurusan(), muatKompetensi()]).then(hitungKompetensiPerJurusan)
   } else if (key === 'kompetensi') {
     muatKompetensi()
     muatJurusan() 

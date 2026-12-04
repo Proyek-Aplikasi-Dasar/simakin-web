@@ -31,7 +31,7 @@
       class="absolute inset-x-3 top-[calc(100%+4px)] z-30 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 shadow-lg sm:inset-x-auto sm:left-0 sm:top-12 sm:max-h-[420px] sm:w-[420px] sm:max-w-[90vw]"
     >
       <p v-if="!term" class="px-4 py-3 text-xs text-slate-500">
-        {{ searchData ? 'Ketik untuk mencari menu, siswa (nama / NIS), atau perusahaan.' : 'Ketik untuk mencari menu.' }}
+        {{ hintKosong }}
       </p>
 
       <template v-else>
@@ -74,12 +74,19 @@
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../services/api'
+import { useAuthStore } from '../stores/auth'
+import { fetchAllPages } from '../utils/siswa'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
   menuItems: { type: Array, default: () => [] },
   searchData: { type: Boolean, default: true },
+  // admin: cari semua siswa & perusahaan; guru: hanya siswa bimbingan & perusahaan tempat PKL mereka
+  scope: { type: String, default: 'admin', validator: (v) => ['admin', 'guru'].includes(v) },
 })
+
+const auth = useAuthStore()
+const isGuru = computed(() => props.scope === 'guru')
 
 const MIN_CHARS = 2
 const LIMIT = 5
@@ -127,10 +134,85 @@ const kosong = computed(
 let timer = null
 let seq = 0
 
+// 1 penempatan per siswa: active > pending > completed, cancelled dilewati (sama dgn SiswaBimbinganView)
+const URUTAN = { active: 3, pending: 2, completed: 1 }
+
+// username guru = NIP, dicocokin ke guru.nip di penempatan PKL.
+// fetchAllPages di-cache 60 detik & dipakai bareng halaman Siswa Bimbingan, jadi ngetik berulang tidak nembak API terus.
+async function bimbinganGuru() {
+  const nip = auth.user?.username
+  if (!nip) throw new Error('NIP guru tidak ditemukan')
+  const lokasiAll = await fetchAllPages('/api/lokasi-pkl')
+  const perSiswa = new Map()
+  for (const l of lokasiAll) {
+    if (l.guru?.nip !== nip || !URUTAN[l.status] || !l.siswa?.id) continue
+    const lama = perSiswa.get(l.siswa.id)
+    const lebihBaik =
+      !lama || URUTAN[l.status] > URUTAN[lama.status] || (URUTAN[l.status] === URUTAN[lama.status] && l.id > lama.id)
+    if (lebihBaik) perSiswa.set(l.siswa.id, l)
+  }
+  return [...perSiswa.values()]
+}
+
+// alamat perusahaan tidak ikut di /api/lokasi-pkl, jadi diambil dari /api/perusahaan (juga di-cache)
+async function alamatPerusahaan() {
+  const rows = await fetchAllPages('/api/perusahaan')
+  return new Map(rows.map((p) => [p.id, p.alamat ?? '']))
+}
+
+async function cariGuru(t, mine) {
+  try {
+    const [list, alamatRes] = await Promise.all([bimbinganGuru(), alamatPerusahaan().catch(() => new Map())])
+    if (mine !== seq) return
+    const kecilT = t.toLowerCase()
+
+    siswa.value = list
+      .filter((l) => `${l.siswa.nama ?? ''} ${l.siswa.nis ?? ''}`.toLowerCase().includes(kecilT))
+      .sort((a, b) => (a.siswa.nama ?? '').localeCompare(b.siswa.nama ?? ''))
+      .slice(0, LIMIT)
+      .map((l) => ({
+        key: `s-${l.siswa.id}`,
+        icon: 'user',
+        label: l.siswa.nama ?? `Siswa ${l.siswa.nis}`,
+        sub: ['NIS ' + l.siswa.nis, l.perusahaan?.nama].filter(Boolean).join(' · '),
+        to: `/guru/siswa-bimbingan/${l.siswa.id}`,
+      }))
+
+    const perusahaanMap = new Map()
+    for (const l of list) {
+      if (!l.perusahaan?.nama) continue
+      const pr = { ...l.perusahaan, alamat: alamatRes.get(l.perusahaan.id) ?? '' }
+      // sama dgn admin: BE /api/perusahaan cari di nama ATAU alamat
+      if (!`${pr.nama} ${pr.alamat}`.toLowerCase().includes(kecilT)) continue
+      const ada = perusahaanMap.get(pr.nama)
+      if (ada) ada.jumlah++
+      else perusahaanMap.set(pr.nama, { ...pr, jumlah: 1 })
+    }
+    perusahaan.value = [...perusahaanMap.values()]
+      .sort((a, b) => a.nama.localeCompare(b.nama))
+      .slice(0, LIMIT)
+      .map((pr) => ({
+        key: `p-${pr.id ?? pr.nama}`,
+        icon: 'building',
+        label: pr.nama,
+        sub: `${pr.jumlah} siswa bimbingan${pr.alamat ? ' · ' + pr.alamat : ''}`,
+        to: { path: '/guru/siswa-bimbingan', query: { perusahaan: pr.nama } },
+      }))
+  } catch {
+    if (mine !== seq) return
+    siswa.value = []
+    perusahaan.value = []
+    failed.siswa = failed.perusahaan = true
+  }
+  loading.value = false
+}
+
 async function cari(t) {
   const mine = ++seq
   loading.value = true
   failed.siswa = failed.perusahaan = false
+
+  if (isGuru.value) return cariGuru(t, mine)
 
   const [s, p] = await Promise.allSettled([
     api.get('/api/siswa', { params: { search: t } }),
@@ -194,7 +276,7 @@ function tutup() {
 }
 
 function pilih(it) {
-  router.push(it.to)
+  router.push(it.to).catch(() => {})
   q.value = ''
   tutup()
   input.value?.blur()
@@ -246,6 +328,12 @@ const kecil = ref(false)
 const placeholder = computed(() => {
   if (!props.searchData) return 'Cari menu…'
   return kecil.value ? 'Cari menu, siswa…' : 'Cari siswa, perusahaan, menu…'
+})
+const hintKosong = computed(() => {
+  if (!props.searchData) return 'Ketik untuk mencari menu.'
+  return isGuru.value
+    ? 'Ketik untuk mencari menu, siswa bimbingan (nama / NIS), atau perusahaan tempat PKL.'
+    : 'Ketik untuk mencari menu, siswa (nama / NIS), atau perusahaan.'
 })
 let mq = null
 const syncKecil = () => (kecil.value = mq.matches)

@@ -34,7 +34,7 @@
         <div class="relative flex flex-col items-start gap-3 px-4 pb-5 pt-7 sm:flex-row sm:items-end sm:gap-6 sm:px-6">
           <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-white p-1">
             <div class="flex h-full w-full items-center justify-center rounded-full bg-blue-100 text-blue-600">
-              <AppIcon name="user" class="h-9 w-9" />
+              <AppIcon name="building" class="h-9 w-9" />
             </div>
           </div>
 
@@ -58,18 +58,19 @@
           </span>
         </div>
 
-        <div class="grid grid-cols-1 gap-6 border-t border-slate-100 px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+        <div class="grid grid-cols-1 gap-6 border-t border-slate-100 px-4 py-5 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 xl:grid-cols-5">
+          <InfoItem icon="user" label="Pimpinan" :value="data.pimpinan" />
           <InfoItem icon="smartphone" label="Nomor Telepon" :value="data.telp" />
           <InfoItem icon="mail" label="Email" :value="data.email" />
           <InfoItem icon="user-check" label="Pembimbing Industri" :value="data.pembimbing_industri" />
-          <InfoItem icon="briefcase" label="Kuota Siswa" :value="data.kuota != null ? `${data.kuota} siswa` : ''" />
+          <InfoItem icon="briefcase" label="Kuota Siswa" :value="data.kuota != null ? `${data.kuota} siswa` : 'Tanpa batas'" />
         </div>
       </section>
 
       <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Siswa PKL Aktif" icon="users" tone="blue" :value="jumlahAktif" :hint="gelombangAktif" />
         <StatCard label="Total Alumni PKL" icon="cap" tone="blue" :value="jumlahSelesai" hint="semua gelombang" />
-        <StatCard label="Rata-rata Kehadiran" icon="calendar-check" tone="green" :value="null" hint="siswa di perusahaan ini" />
+        <StatCard label="Rata-rata Kehadiran" icon="calendar-check" tone="green" :value="rataKehadiranText" hint="siswa aktif di perusahaan ini" />
         <StatCard label="Kuota" icon="briefcase" tone="amber" :value="kuotaValue" :hint="kuotaHint" />
       </div>
 
@@ -123,7 +124,7 @@
                         </div>
                       </div>
                     </td>
-                    <td class="px-6 py-3 text-xs text-slate-400">—</td>
+                    <td class="px-6 py-3 text-xs text-slate-600">{{ prodiOf(row) }}</td>
                     <td class="px-6 py-3 text-xs text-slate-600">{{ row.guru?.nama ?? '—' }}</td>
                     <td class="px-6 py-3">
                       <span
@@ -155,27 +156,15 @@
         <div class="flex flex-col gap-6">
           <FormCard title="Lokasi" description="Lokasi perusahaan di peta.">
             <div class="flex flex-col gap-3">
-              <div class="relative h-[200px] overflow-hidden rounded-xl border border-slate-100 bg-slate-100">
-                <div
-                  class="absolute inset-0"
-                  style="
-                    background-image: linear-gradient(#f1f5f9 1px, transparent 1px),
-                      linear-gradient(90deg, #f1f5f9 1px, transparent 1px);
-                    background-size: 48px 40px;
-                  "
-                ></div>
-                <span class="absolute -left-6 top-[110px] h-3.5 w-[700px] rotate-[8deg] bg-white"></span>
-                <span
-                  class="absolute left-1/2 top-1/2 h-[132px] w-[132px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-blue-600 bg-blue-600/20"
-                ></span>
-                <span
-                  class="absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-blue-600 text-white"
-                >
-                  <AppIcon name="building" class="h-4 w-4" />
-                </span>
+              <div v-if="point" class="h-[260px]">
+                <MapView :latitude="point.lat" :longitude="point.lng" />
+              </div>
+              <div v-else class="flex h-[260px] items-center justify-center rounded-xl bg-slate-100 text-xs text-slate-500">
+                Koordinat belum diisi untuk perusahaan ini
               </div>
 
               <InfoItem icon="pin" label="Alamat" :value="data.alamat" />
+              <InfoItem icon="crosshair" label="Koordinat" :value="koordinat" />
               <InfoItem icon="crosshair" label="Radius Presensi" :value="data.radius_presensi != null ? `${data.radius_presensi} meter` : ''" />
 
               <a
@@ -220,15 +209,17 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, defineComponent, h } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import PageHeader from '../../components/PageHeader.vue'
 import AppIcon from '../../components/AppIcon.vue'
+import InfoItem from '../../components/InfoItem.vue'
+import MapView from '../../components/MapView.vue'
 import SkeletonRows from '../../components/SkeletonRows.vue'
 import PageSkeleton from '../../components/PageSkeleton.vue'
 import FormCard from '../../components/FormCard.vue'
 import StatCard from '../../components/StatCard.vue'
 import api, { getErrorMessage } from '../../services/api'
-import { fetchAllPages } from '../../utils/siswa'
+import { fetchAllPages, hitungKehadiran, toIso } from '../../utils/siswa'
 import { LOKASI_BADGE, terisiOf } from '../../utils/lokasi'
 
 const props = defineProps({
@@ -244,6 +235,8 @@ const data = ref({})
 const penempatan = ref([])
 const penempatanLoaded = ref(false)
 const penempatanError = ref('')
+const prodiMap = ref({})
+const rataKehadiran = ref(null)
 
 const jumlahAktif = computed(() =>
   penempatanLoaded.value ? penempatan.value.filter((l) => l.status === 'active').length : null
@@ -254,37 +247,25 @@ const jumlahSelesai = computed(() =>
 
 const terisi = computed(() => (penempatanLoaded.value ? terisiOf(penempatan.value) : null))
 
-const kuotaValue = computed(() =>
-  terisi.value == null || data.value.kuota == null ? null : `${terisi.value} / ${data.value.kuota}`
-)
+const kuotaValue = computed(() => {
+  if (terisi.value == null) return null
+  return data.value.kuota == null ? `${terisi.value} siswa` : `${terisi.value} / ${data.value.kuota}`
+})
 
 const kuotaHint = computed(() => {
-  if (terisi.value == null || data.value.kuota == null) return ''
+  if (terisi.value == null) return ''
+  if (data.value.kuota == null) return 'tanpa batas kuota'
   const sisa = data.value.kuota - terisi.value
   return sisa <= 0 ? 'kuota penuh' : `${sisa} slot tersedia`
 })
 
+const rataKehadiranText = computed(() => (rataKehadiran.value == null ? null : `${rataKehadiran.value}%`))
+
+const prodiOf = (row) => prodiMap.value[row.siswa?.id] ?? '—'
+
 const gelombangAktif = computed(() => {
   const aktif = penempatan.value.find((l) => l.status === 'active' && l.gelombang)
   return aktif ? `${aktif.gelombang.nama.toLowerCase()} · ${aktif.gelombang.tahun_ajaran}` : ''
-})
-
-const InfoItem = defineComponent({
-  props: { icon: String, label: String, value: { type: [String, Number], default: '' } },
-  setup(p) {
-    return () =>
-      h('div', { class: 'flex items-start gap-3' }, [
-        h(
-          'span',
-          { class: 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400' },
-          [h(AppIcon, { name: p.icon, class: 'h-[18px] w-[18px]' })]
-        ),
-        h('div', { class: 'min-w-0 flex flex-col gap-0.5' }, [
-          h('p', { class: 'text-[10px] font-semibold uppercase leading-4 tracking-[0.06em] text-slate-500' }, p.label),
-          h('p', { class: 'break-words text-xs font-semibold leading-[18px] text-slate-900' }, p.value || '—'),
-        ]),
-      ])
-  },
 })
 
 const inisial = (nama) =>
@@ -301,9 +282,53 @@ const koordinat = computed(() => {
   return `${Number(latitude)}, ${Number(longitude)}`
 })
 
+const point = computed(() => {
+  const { latitude, longitude } = data.value
+  if (latitude == null || longitude == null) return null
+  const lat = Number(latitude)
+  const lng = Number(longitude)
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
+})
+
 const mapsUrl = computed(() =>
   koordinat.value ? `https://www.google.com/maps?q=${encodeURIComponent(koordinat.value)}` : ''
 )
+
+async function loadTambahan() {
+  const today = toIso(new Date())
+  const aktif = penempatan.value.filter((l) => l.status === 'active' && l.siswa?.id)
+  const ids = [...new Set(penempatan.value.map((l) => l.siswa?.id).filter(Boolean))]
+
+  const [siswaRes, absRes] = await Promise.all([
+    Promise.allSettled(ids.map((sid) => api.get(`/api/siswa/${sid}`))),
+    Promise.allSettled(
+      aktif.map((l) =>
+        fetchAllPages('/api/absensi', {
+          siswa_id: l.siswa.id,
+          ...(l.tanggal_mulai ? { tanggal_mulai: l.tanggal_mulai } : {}),
+          tanggal_selesai: today,
+        })
+      )
+    ),
+  ])
+
+  const map = {}
+  siswaRes.forEach((r, i) => {
+    const nama = r.status === 'fulfilled' ? r.value.data.data?.jurusan?.nama : null
+    if (nama) map[ids[i]] = nama
+  })
+  prodiMap.value = map
+
+  let hadir = 0
+  let efektif = 0
+  absRes.forEach((r) => {
+    if (r.status !== 'fulfilled') return
+    const k = hitungKehadiran(r.value)
+    hadir += k.hadir
+    efektif += k.efektif
+  })
+  rataKehadiran.value = efektif > 0 ? Math.round((hadir / efektif) * 100) : null
+}
 
 onMounted(async () => {
   try {
@@ -320,6 +345,7 @@ onMounted(async () => {
   try {
     penempatan.value = await fetchAllPages('/api/lokasi-pkl', { perusahaan_id: props.id })
     penempatanLoaded.value = true
+    loadTambahan()
   } catch (err) {
     penempatanError.value = getErrorMessage(err, 'Gagal memuat data penempatan siswa.')
   }

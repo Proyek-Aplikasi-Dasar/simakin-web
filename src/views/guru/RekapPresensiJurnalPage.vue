@@ -79,7 +79,8 @@
           :per-page="printing ? Math.max(filtered.length, 1) : PAGE_SIZE"
           :loading="loading"
           entity="siswa"
-          actions-width="w-[184px]"
+          actions-width="w-[172px]"
+          sticky-actions
         >
           <template #cell-nama="{ row }">
             <div class="flex min-w-0 items-center gap-2.5">
@@ -156,10 +157,10 @@ const AMBANG_BAIK = 90
 // lebar kolom udah include padding 16px
 const columns = [
   { key: 'nama', label: 'Nama Siswa' },
-  { key: 'nis', label: 'NIS', width: 'w-[96px]' },
-  { key: 'periode', label: 'Periode', width: 'w-[96px]' },
-  { key: 'kehadiran', label: 'Kehadiran', width: 'w-[166px]' },
-  { key: 'jurnal', label: 'Jurnal', width: 'w-[216px]' },
+  { key: 'nis', label: 'NIS', width: 'w-[88px]' },
+  { key: 'periode', label: 'Periode', width: 'w-[88px]' },
+  { key: 'kehadiran', label: 'Kehadiran', width: 'w-[150px]' },
+  { key: 'jurnal', label: 'Jurnal', width: 'w-[150px]' },
 ]
 
 const auth = useAuthStore()

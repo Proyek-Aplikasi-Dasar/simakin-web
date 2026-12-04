@@ -157,6 +157,7 @@ import { useToastStore } from '../../stores/toast'
 import { useAuthStore } from '../../stores/auth'
 import { fetchAllPages, groupBySiswa, jamOnly, toIso } from '../../utils/siswa'
 import { PRESENSI_STATUS } from '../../utils/presensi'
+import { fetchProfilNonaktif } from '../../utils/akun'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
 import InfoItem from '../../components/InfoItem.vue'
@@ -251,8 +252,10 @@ async function init() {
     } else {
       let lokasi = await fetchAllPages('/api/lokasi-pkl', { status: 'active' })
       if (isGuruPage) lokasi = lokasi.filter((l) => l.guru?.nip === auth.user?.username)
+      // /api/users khusus admin; di halaman guru cukup mengandalkan penempatan aktif
+      const nonaktif = isGuruPage ? new Set() : await fetchProfilNonaktif('siswa')
       siswaOptions.value = [...groupBySiswa(lokasi).values()]
-        .filter(Boolean)
+        .filter((l) => l && !nonaktif.has(l.siswa.id))
         .map((l) => ({ ...l.siswa, perusahaan: l.perusahaan?.nama }))
     }
   } catch (e) {

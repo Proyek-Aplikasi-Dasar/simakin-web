@@ -208,11 +208,12 @@ const rekap = ref(new Map())
 const page = ref(1)
 const toLepas = ref(null)
 const lepasing = ref(false)
+const akunNonaktif = ref(false)
 
 const aktif = computed(() => lokasi.value.filter((l) => l.status === 'active'))
 
 const badge = computed(() => {
-  if (guru.value.is_active === false) {
+  if (akunNonaktif.value || guru.value.is_active === false) {
     return { label: 'Nonaktif', box: 'border-red-200 bg-red-50 text-red-700', dot: 'bg-red-700' }
   }
   return aktif.value.length
@@ -308,6 +309,8 @@ async function load() {
     rekap.value = new Map((r?.data?.data ?? []).filter((x) => x.siswa?.id).map((x) => [x.siswa.id, x]))
     guru.value = g.data.data
     lokasi.value = l
+    const u = await api.get(`/api/users/${guru.value.user_id}`, { skipErrorToast: true }).catch(() => null)
+    akunNonaktif.value = u?.data?.data?.status === 'nonaktif'
     siswaMap.value = new Map(s.map((x) => [x.id, x]))
     jurusanById.value = new Map(j.map((x) => [x.id, x.nama]))
   } catch (e) {

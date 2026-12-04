@@ -5,7 +5,7 @@
       :title="pageTitle"
       :subtitle="
         isEdit
-          ? 'Ubah identitas, peran, hak akses, atau kata sandi pengguna.'
+          ? 'Ubah identitas, peran, status akun, atau kata sandi pengguna.'
           : 'Atur identitas, peran, dan hak akses pengguna.'
       "
     >
@@ -93,6 +93,40 @@
 
       <FormCard
         v-if="isEdit"
+        title="Status Akun"
+        description="Atur apakah pengguna ini bisa login ke SimakIn."
+      >
+        <SwitchRow
+          v-model="statusAktif"
+          label="Akun aktif"
+          :hint="statusHint"
+          :disabled="statusLocked || loading"
+        >
+          <template #badge>
+            <span
+              :class="['inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', statusBadge.box]"
+            >
+              <span :class="['h-1.5 w-1.5 rounded-full', statusBadge.dot]" />
+              {{ statusBadge.label }}
+            </span>
+          </template>
+        </SwitchRow>
+        <template #footer>
+          <router-link :to="backTo" class="px-3 text-sm font-semibold text-blue-600">Batal</router-link>
+          <button
+            type="button"
+            :disabled="!statusDirty || deactivating || loading"
+            class="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            @click="saveStatus"
+          >
+            <AppIcon name="save" class="h-4 w-4" />
+            Simpan Status
+          </button>
+        </template>
+      </FormCard>
+
+      <FormCard
+        v-if="isEdit"
         title="Ubah Kata Sandi"
         description="Isi hanya jika ingin mengganti kata sandi pengguna."
       >
@@ -135,11 +169,29 @@
         </template>
       </FormCard>
     </form>
+
+    <ConfirmDialog
+      :show="deactivateOpen"
+      variant="warning"
+      icon="shield"
+      title="Nonaktifkan akun?"
+      :message="pesanNonaktif(form.role, penempatan)"
+      :confirm-label="guruTerikat(form.role, penempatan) ? 'Atur Penempatan' : 'Nonaktifkan'"
+      :loading-label="penempatan === null ? 'Memeriksa...' : 'Memproses...'"
+      done-title="Akun dinonaktifkan"
+      done-message="Akun sudah dinonaktifkan dan tidak bisa login."
+      done-label="Kembali ke daftar"
+      :loading="deactivating || penempatan === null"
+      :done="deactivateDone"
+      @cancel="cancelDeactivate"
+      @close="closeDeactivate"
+      @confirm="confirmDeactivate"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
@@ -152,6 +204,10 @@ import { useToastStore } from '../../stores/toast'
 import { useMasterResource } from '../../composables/useMasterResource'
 import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { ROLE_ID_BY_NAME, ROLE_MAP } from '../../constants/roles'
+import SwitchRow from '../../components/SwitchRow.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import { useAuthStore } from '../../stores/auth'
+import { AKUN_STATUS, fetchPenempatanBerjalan, pesanNonaktif, nonaktifkanAkun, guruTerikat } from '../../utils/akun'
 
 const props = defineProps({
   id: { type: String, default: null },
@@ -159,6 +215,7 @@ const props = defineProps({
 
 const router = useRouter()
 const toast = useToastStore()
+const auth = useAuthStore()
 const isEdit = !!props.id
 const pageTitle = isEdit ? 'Edit Akun' : 'Tambah Akun'
 const backTo = '/admin/akun-peran'
@@ -231,7 +288,37 @@ const loading = ref(false)
 const pwSaving = ref(false)
 const localErrors = reactive({ nama: '', nip: '', telp: '' })
 const pwErrors = reactive({ password: '', confirmation: '' })
-const { markClean } = useUnsavedGuard(() => ({ ...form }), { save: persist })
+
+// Status akun: PUT /api/users/{id} dengan body { status: 'aktif' | 'nonaktif' }.
+// Login ditolak BE untuk akun nonaktif.
+const statusAktif = ref(true)
+const statusAwal = ref(true)
+const deactivateOpen = ref(false)
+const deactivating = ref(false)
+const deactivateDone = ref(false)
+const profilId = ref(null)
+const penempatan = ref(null)
+
+async function openDeactivate() {
+  penempatan.value = null
+  deactivateOpen.value = true
+  try {
+    penempatan.value = await fetchPenempatanBerjalan(form.role, profilId.value)
+  } catch {
+    penempatan.value = false
+  }
+}
+const isSelf = computed(() => String(auth.user?.id) === String(props.id))
+const statusLocked = computed(() => isSelf.value)
+const statusDirty = computed(() => statusAktif.value !== statusAwal.value)
+const statusBadge = computed(() => AKUN_STATUS[statusAktif.value ? 'Aktif' : 'Nonaktif'])
+const statusHint = computed(() => {
+  if (isSelf.value) return 'Anda tidak dapat menonaktifkan akun sendiri.'
+  return statusAktif.value
+    ? 'Pengguna bisa login dan memakai aplikasi.'
+    : 'Pengguna tidak bisa login ke SimakIn.'
+})
+const { markClean } = useUnsavedGuard(() => ({ ...form, statusDirty: statusDirty.value }), { save: persist })
 
 watch(() => form.nama, () => (localErrors.nama = ''))
 watch(() => form.nip, () => (localErrors.nip = ''))
@@ -262,7 +349,10 @@ async function loadUser() {
     form.nip = u.guru?.nip ?? u.siswa?.nis ?? u.username ?? ''
     form.email = u.email ?? ''
     form.role = ROLE_MAP[u.role_id] ?? 'guru'
+    statusAwal.value = u.status !== 'nonaktif'
+    statusAktif.value = statusAwal.value
     nipAwal.value = form.nip
+    profilId.value = u.guru?.id ?? u.siswa?.id ?? null
     if (form.role === 'guru' && u.guru?.id) {
       profilUrl.value = `/api/guru/${u.guru.id}`
       await loadTelp(profilUrl.value)
@@ -308,6 +398,7 @@ async function persist() {
   if (saving.value || loading.value) return false
   if (isEdit) {
     if (!(await submitEdit())) return false
+    if (statusDirty.value && !(await applyStatus())) return false
     return form.password || form.passwordConfirmation ? submitPassword() : true
   }
 
@@ -450,5 +541,95 @@ async function submitPassword() {
     pwSaving.value = false
   }
   return false
+}
+
+async function confirmDeactivate() {
+  if (deactivating.value) return
+  if (['guru', 'siswa'].includes(form.role) && penempatan.value === null) return
+  if (guruTerikat(form.role, penempatan.value)) {
+    cancelDeactivate()
+    // tunggu status dirty ter-update (statusAktif baru dikembalikan); perubahan form lain tetap memicu peringatan
+    await nextTick()
+    // langsung ke form edit penempatan siswa guru ini, dan kembali ke halaman akun ini setelah simpan
+    const first = Array.isArray(penempatan.value) ? penempatan.value[0] : null
+    router.push(
+      first
+        ? {
+            path: `/admin/lokasi-penempatan/penempatan/${first.id}/edit`,
+            query: { guru_id: profilId.value, back: `/admin/akun-peran/${props.id}/edit` },
+          }
+        : '/admin/lokasi-penempatan'
+    )
+    return
+  }
+  deactivating.value = true
+  try {
+    if (!(await nonaktifkanAkun(props.id, form.role, profilId.value))) {
+      toast.show('Akun nonaktif, tetapi penempatan PKL gagal dibatalkan. Batalkan di Lokasi & Penempatan.', 'error')
+    }
+    statusAwal.value = false
+    deactivateDone.value = true
+  } catch (err) {
+    const status = err.response?.status
+    if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
+      toast.show(getErrorMessage(err), 'error')
+    }
+    cancelDeactivate()
+  } finally {
+    deactivating.value = false
+  }
+}
+
+async function applyStatus() {
+  // menonaktifkan wajib lewat dialog konfirmasi
+  if (!statusAktif.value) {
+    openDeactivate()
+    return false
+  }
+  try {
+    await api.put(`/api/users/${props.id}`, { status: 'aktif' })
+    statusAwal.value = statusAktif.value
+    return true
+  } catch (err) {
+    const status = err.response?.status
+    if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
+      toast.show(getErrorMessage(err), 'error')
+    }
+    return false
+  }
+}
+
+async function saveStatus() {
+  if (!statusAktif.value) {
+    openDeactivate()
+    return
+  }
+  if (deactivating.value) return
+  deactivating.value = true
+  try {
+    await api.put(`/api/users/${props.id}`, { status: 'aktif' })
+    statusAwal.value = true
+    toast.show('Akun berhasil diaktifkan.')
+  } catch (err) {
+    const status = err.response?.status
+    if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
+      toast.show(getErrorMessage(err), 'error')
+    }
+    statusAktif.value = statusAwal.value
+  } finally {
+    deactivating.value = false
+  }
+}
+
+function cancelDeactivate() {
+  deactivateOpen.value = false
+  statusAktif.value = statusAwal.value
+}
+
+function closeDeactivate() {
+  deactivateOpen.value = false
+  deactivateDone.value = false
+  markClean()
+  router.push(backTo)
 }
 </script>

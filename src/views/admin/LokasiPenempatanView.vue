@@ -7,12 +7,12 @@
     >
       <button
         type="button"
-        disabled
-        title="Menunggu endpoint BE"
-        class="flex cursor-not-allowed items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 opacity-60"
+        :disabled="exporting"
+        class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+        @click="runExport('/api/lokasi-pkl/export', 'lokasi-penempatan')"
       >
         <AppIcon name="file-text" class="h-5 w-5" />
-        Export Excel
+        {{ exporting ? 'Mengunduh…' : 'Export Excel' }}
       </button>
 
       <router-link
@@ -114,6 +114,8 @@
 </template>
 
 <script setup>
+import { useExport } from '../../composables/useExport'
+const { exporting, runExport } = useExport()
 import { ref, reactive, computed, onMounted } from 'vue'
 import { getErrorMessage } from '../../services/api'
 import { fetchAllPages } from '../../utils/siswa'
@@ -166,7 +168,7 @@ function singkat(list, max = 2) {
 // Dibuka dari daftar, jadi setelah simpan form kembali ke daftar (tanpa ?from=detail).
 function editTarget(row) {
   if (row.penempatanIds.length) return `/admin/lokasi-penempatan/penempatan/${row.penempatanIds[0]}/edit`
-  return `/admin/lokasi-penempatan/tambah?perusahaan_id=${row.id}`
+  return `/admin/lokasi-penempatan/tambah?perusahaan_id=${row.id}&mode=edit`
 }
 
 const rowsAll = computed(() => {

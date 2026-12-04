@@ -76,7 +76,7 @@
             </th>
             <th
               v-if="$slots.actions"
-              :class="[CELL, 'py-2.5 text-right text-[10px] font-semibold uppercase tracking-[0.6px] text-slate-500', actionsWidth]"
+              :class="[CELL, 'py-2.5 text-right text-[10px] font-semibold uppercase tracking-[0.6px] text-slate-500', actionsWidth, stickyActions && 'sm:sticky sm:right-0 sm:bg-slate-100']"
             >
               Aksi
             </th>
@@ -136,7 +136,7 @@
                   <template v-else>{{ row[col.key] }}</template>
                 </slot>
               </td>
-              <td v-if="$slots.actions" :class="[CELL, 'py-3 align-middle max-sm:block max-sm:border-t max-sm:border-slate-200 max-sm:!px-0 max-sm:!pb-1 max-sm:!pt-3']">
+              <td v-if="$slots.actions" :class="[CELL, 'py-3 align-middle max-sm:block max-sm:border-t max-sm:border-slate-200 max-sm:!px-0 max-sm:!pb-1 max-sm:!pt-3', stickyActions && 'sm:sticky sm:right-0 sm:bg-white']">
                 <div class="flex justify-end gap-2.5">
                   <slot name="actions" :row="row" />
                 </div>
@@ -186,6 +186,7 @@ const props = defineProps({
   searchKeys: { type: Array, default: null },
   actionsWidth: { type: String, default: 'w-[172px]' },
   filterState: { type: Object, default: null },
+  stickyActions: Boolean,
 })
 
 const page = defineModel('page', { default: 1 })
@@ -207,17 +208,19 @@ const filterValues = props.filterState ?? reactive({})
 const draftSearch = ref(search.value)
 const draftFilters = reactive({ ...filterValues })
 
-function apply() {
-  search.value = draftSearch.value.trim()
+function applyFilterValues() {
   props.filters.forEach((f) => {
     filterValues[f.key] = draftFilters[f.key] ?? ''
   })
 }
 
-if (!props.applyButton) {
-  watch(draftSearch, apply)
-  watch(draftFilters, apply, { deep: true })
+function apply() {
+  search.value = draftSearch.value.trim()
+  applyFilterValues()
 }
+
+if (!props.applyButton) watch(draftSearch, apply)
+watch(draftFilters, applyFilterValues, { deep: true })
 
 watch(search, (v) => {
   draftSearch.value = v

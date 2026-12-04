@@ -143,6 +143,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getErrorMessage } from '../../services/api'
 import { useAuthStore } from '../../stores/auth'
 import { fetchAllPages } from '../../utils/siswa'
@@ -171,6 +172,8 @@ const columns = [
 const URUTAN = { active: 3, pending: 2, completed: 1 }
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 
 const rows = ref([])
 const loading = ref(true)
@@ -286,6 +289,20 @@ const stats = computed(() => {
 })
 
 watch(tab, () => (page.value = 1))
+
+// dari pencarian global: /guru/siswa-bimbingan?perusahaan=Nama -> langsung filter perusahaan itu
+watch(
+  () => route.query.perusahaan,
+  (nama) => {
+    if (!nama) return
+    Object.assign(draft, { search: '', program: '', perusahaan: String(nama) })
+    Object.assign(applied, draft)
+    tab.value = 'semua'
+    page.value = 1
+    router.replace({ query: { ...route.query, perusahaan: undefined } })
+  },
+  { immediate: true }
+)
 
 onMounted(load)
 </script>

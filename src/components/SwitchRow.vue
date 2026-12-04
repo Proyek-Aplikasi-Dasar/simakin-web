@@ -5,6 +5,8 @@
       <p class="mt-0.5 text-[11px] leading-[14px] text-slate-500">{{ hint }}</p>
     </div>
 
+    <div class="flex shrink-0 items-center gap-3">
+      <slot name="badge" />
     <button
       type="button"
       role="switch"
@@ -21,6 +23,7 @@
         ]"
       ></span>
     </button>
+    </div>
   </div>
 </template>
 

@@ -137,6 +137,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import api, { getErrorMessage } from '../../services/api'
 import { useToastStore } from '../../stores/toast'
 import { fetchAllPages } from '../../utils/siswa'
+import { fetchProfilNonaktif } from '../../utils/akun'
 import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
 import StatCard from '../../components/StatCard.vue'
@@ -164,6 +165,7 @@ const columns = [
 const guru = ref([])
 const lokasi = ref([])
 const jurusanById = ref(new Map())
+const nonaktif = ref(new Set())
 const loading = ref(true)
 const error = ref('')
 const page = ref(1)
@@ -198,7 +200,7 @@ const all = computed(() =>
       kuota: g.kuota_bimbingan ?? null,
       perusahaan: new Set(active.map((l) => l.perusahaan?.id).filter(Boolean)).size,
       gelombang: active[0]?.gelombang ?? null,
-      status: g.is_active === false ? 'nonaktif' : 'aktif',
+      status: nonaktif.value.has(g.id) || g.is_active === false ? 'nonaktif' : 'aktif',
     }
   })
 )
@@ -238,11 +240,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [g, l, j] = await Promise.all([
+    const [g, l, j, n] = await Promise.all([
       fetchAllPages('/api/guru'),
       fetchAllPages('/api/lokasi-pkl'),
       fetchAllPages('/api/jurusan'),
+      fetchProfilNonaktif('guru'),
     ])
+    nonaktif.value = n
     guru.value = g
     lokasi.value = l
     jurusanById.value = new Map(j.map((x) => [x.id, x.nama]))

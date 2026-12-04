@@ -255,8 +255,12 @@ const perusahaan = ref(null)
 const gelombang = ref(null)
 const absensi = ref([])
 const absLoading = ref(true)
+const akunNonaktif = ref(false)
 
-const pklStatus = computed(() => pklStatusOf(lokasi.value))
+const pklStatus = computed(() => {
+  if (!akunNonaktif.value) return pklStatusOf(lokasi.value)
+  return lokasiList.value.some((l) => l.status === 'cancelled') ? 'dibatalkan' : 'nonaktif'
+})
 const jenisKelamin = computed(() => ({ L: 'Laki-laki', P: 'Perempuan' })[siswa.value.jenis_kelamin] ?? '')
 const subline = computed(() =>
   [`NIS ${siswa.value.nis}`, siswa.value.kelas, siswa.value.jurusan?.nama].filter(Boolean).join(' · ')
@@ -361,6 +365,13 @@ async function load() {
     lokasiList.value = lok.data.data
     lokasi.value = pickLokasi(lokasiList.value)
 
+    // /api/siswa ga bawa status akun, ambil dari /api/users/{id}
+    const uid = siswa.value.user_id ?? siswa.value.user?.id
+    akunNonaktif.value = false
+    if (uid) {
+      const u = await api.get(`/api/users/${uid}`).catch(() => null)
+      akunNonaktif.value = u?.data?.data?.status === 'nonaktif'
+    }
     const gid = lokasi.value?.gelombang?.id ?? siswa.value.gelombang?.id
     const pid = lokasi.value?.perusahaan?.id
     const [p, g] = await Promise.all([

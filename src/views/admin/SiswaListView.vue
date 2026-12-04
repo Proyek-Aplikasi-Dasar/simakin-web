@@ -155,6 +155,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import api, { getErrorMessage } from '../../services/api'
 import { useToastStore } from '../../stores/toast'
 import { fetchAllPages, groupBySiswa, pklStatusOf, PKL_STATUS } from '../../utils/siswa'
+import { fetchProfilNonaktif } from '../../utils/akun'
 import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
 import StatCard from '../../components/StatCard.vue'
@@ -185,6 +186,8 @@ const columns = [
 const siswa = ref([])
 const lokasiMap = ref(new Map())
 const pengajuanPending = ref(null)
+const nonaktif = ref(new Set())
+const dibatalkan = ref(new Set())
 const loading = ref(true)
 const error = ref('')
 const page = ref(1)
@@ -221,7 +224,7 @@ const all = computed(() =>
       tempat: lok?.perusahaan?.nama ?? '—',
       guruId: lok?.guru?.id ?? null,
       pembimbing: lok?.guru?.nama ?? '—',
-      status: pklStatusOf(lok),
+      status: nonaktif.value.has(s.id) ? (dibatalkan.value.has(s.id) ? 'dibatalkan' : 'nonaktif') : pklStatusOf(lok),
     }
   })
 )
@@ -298,7 +301,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [s, l] = await Promise.all([fetchAllPages('/api/siswa'), fetchAllPages('/api/lokasi-pkl')])
+    const [s, l, n] = await Promise.all([
+      fetchAllPages('/api/siswa'),
+      fetchAllPages('/api/lokasi-pkl'),
+      fetchProfilNonaktif('siswa'),
+    ])
+    nonaktif.value = n
+    dibatalkan.value = new Set(l.filter((x) => x.status === 'cancelled').map((x) => x.siswa?.id))
     siswa.value = s
     lokasiMap.value = groupBySiswa(l)
   } catch (err) {
