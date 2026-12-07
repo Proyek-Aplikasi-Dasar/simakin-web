@@ -73,7 +73,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 
 const props = defineProps({
-  modelValue: { type: String, default: '' }, // 'HH:mm'
+  modelValue: { type: String, default: '' }, 
   id: { type: String, default: '' },
   label: { type: String, required: true },
   hint: { type: String, default: '' },

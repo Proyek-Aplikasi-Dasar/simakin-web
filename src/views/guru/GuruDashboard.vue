@@ -5,7 +5,6 @@
       :title="`Selamat ${waktu}, ${auth.user?.name ?? ''}`"
       subtitle="Ringkasan aktivitas PKL siswa bimbingan hari ini."
     >
-      <!-- belum ada endpoint rekap per guru -->
       <span
         title="Segera hadir"
         class="flex cursor-not-allowed items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 text-slate-900 opacity-50"
@@ -13,7 +12,6 @@
         <AppIcon name="download" class="h-5 w-5" />
         Unduh Rekap
       </span>
-      <!-- nilai akhir belum ada endpoint -->
       <span
         title="Segera hadir"
         class="flex cursor-not-allowed items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold leading-5 text-white opacity-50"
@@ -61,7 +59,6 @@
           </div>
         </div>
 
-        <!-- jurnal belum ada endpoint -->
         <span
           title="Segera hadir"
           class="relative flex shrink-0 cursor-not-allowed items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 text-slate-900 opacity-60"
@@ -146,7 +143,6 @@
           </ul>
         </section>
 
-        <!-- notifikasi belum ada endpoint -->
         <section class="flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white">
           <CardHeader title="Notifikasi" :description="`${notifBelumDibaca} belum dibaca`" action="Tandai dibaca" />
           <p v-if="!notifikasi.length" class="flex-1 px-6 py-12 text-center text-sm text-slate-400">Belum ada notifikasi.</p>
@@ -182,7 +178,6 @@
       </div>
 
       <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_352px]">
-        <!-- jurnal belum ada endpoint -->
         <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
           <CardHeader title="Jurnal Terbaru" description="Aktivitas harian yang dikirim siswa." action="Lihat semua" />
 
@@ -260,16 +255,13 @@ const tanggalLabel = `${hariName(today)} ${formatDate(today)}`
 
 const loading = ref(true)
 const error = ref('')
-const ringkasan = ref(null) // { total, aktif, belumMulai, perusahaan }
+const ringkasan = ref(null) 
 const presensiRows = ref([])
-const mingguan = ref(null) // { hadir, sakit, izin, belum }
+const mingguan = ref(null) 
 const gelombang = ref(null)
-// notifikasi belum ada endpoint di BE; list dirender sesuai desain, diisi setelah endpoint tersedia
 const notifikasi = ref([])
 const notifBelumDibaca = computed(() => notifikasi.value.filter((n) => !n.dibaca).length)
 
-// username guru = NIP, dicocokin ke guru.nip di lokasi PKL
-// /api/user ga ada id guru, jadi diambil dari lokasi PKL
 async function load() {
   loading.value = true
   error.value = ''
@@ -280,7 +272,6 @@ async function load() {
     const [lokasiAll, siswa] = await Promise.all([fetchAllPages('/api/lokasi-pkl'), fetchAllPages('/api/siswa')])
     const kelasById = new Map(siswa.map((s) => [s.id, s.kelas]))
 
-    // 1 lokasi per siswa: active > pending > completed, cancelled skip
     const urutan = { active: 3, pending: 2, completed: 1 }
     const perSiswa = new Map()
     for (const l of lokasiAll) {
@@ -315,7 +306,6 @@ async function load() {
 
     const [bimbingan, rekap, gel] = await Promise.all([
       api.get(`/api/guru/${guruId}/siswa-bimbingan`, { params: { tanggal: today } }),
-      // rekap BE isinya semua siswa, difilter di bawah
       api.get('/api/absensi/rekap', { params: { tanggal_mulai: awalMinggu, tanggal_selesai: today } }),
       gelombangId ? api.get(`/api/gelombang/${gelombangId}`).catch(() => null) : null,
     ])
@@ -331,7 +321,6 @@ async function load() {
       }))
       .sort((a, b) => a.nama.localeCompare(b.nama))
 
-    // hari tanpa presensi = belum presensi (BE ga punya status alpa)
     const rekapMap = new Map((rekap.data.data ?? []).map((r) => [r.siswa?.id, r]))
     const m = { hadir: 0, sakit: 0, izin: 0, belum: 0 }
     for (const l of aktif) {
@@ -374,7 +363,6 @@ const periode = computed(() => {
 const jumlahHadir = computed(() => presensiRows.value.filter((r) => r.status === 'hadir').length)
 const jumlahBelum = computed(() => presensiRows.value.filter((r) => r.status === 'belum').length)
 
-// jurnal belum ada endpoint, banner ikut data presensi
 const bannerTitle = computed(() => {
   if (!presensiRows.value.length) return 'Belum ada siswa bimbingan aktif'
   return jumlahBelum.value > 0
@@ -400,7 +388,6 @@ const stats = computed(() => {
       value: r ? jumlahHadir.value : null,
       hint: n ? `${Math.round((jumlahHadir.value / n) * 100)}% dari siswa aktif PKL` : 'belum ada siswa aktif',
     },
-    // jurnal belum ada endpoint, kartu kosong
     { label: 'Belum Mengisi Jurnal', icon: 'file-text', tone: 'amber', value: null, hint: '' },
     {
       label: 'Siswa Aktif PKL',

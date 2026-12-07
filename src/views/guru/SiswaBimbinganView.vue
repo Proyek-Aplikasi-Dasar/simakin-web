@@ -5,7 +5,6 @@
       title="Siswa Bimbingan"
       subtitle="Daftar siswa yang berada dalam bimbingan kamu."
     >
-      <!-- belum ada endpoint export siswa bimbingan -->
       <span
         title="Segera hadir"
         class="flex cursor-not-allowed items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 text-slate-900 opacity-50"
@@ -159,7 +158,6 @@ import { useSearchShortcut } from '../../composables/useSearchShortcut'
 
 const PAGE_SIZE = 7
 
-// lebar kolom udah include padding 16px
 const columns = [
   { key: 'nama', label: 'Nama Siswa' },
   { key: 'nis', label: 'NIS', width: 'w-[96px]' },
@@ -168,7 +166,6 @@ const columns = [
   { key: 'status', label: 'Status', width: 'w-[130px]' },
 ]
 
-// 1 penempatan per siswa: active > pending > completed, cancelled dilewati
 const URUTAN = { active: 3, pending: 2, completed: 1 }
 
 const auth = useAuthStore()
@@ -186,7 +183,6 @@ useSearchShortcut(searchInput)
 const draft = reactive({ search: '', program: '', perusahaan: '' })
 const applied = reactive({ ...draft })
 
-// balik dari detail, state list dipulihin
 useListState('guru-siswa-bimbingan', ['/guru/siswa-bimbingan/'], {
   snapshot: () => ({ page: page.value, tab: tab.value, applied: { ...applied } }),
   restore: (s) => {
@@ -197,7 +193,6 @@ useListState('guru-siswa-bimbingan', ['/guru/siswa-bimbingan/'], {
   },
 })
 
-// username guru = NIP, dicocokin ke guru.nip di penempatan PKL
 async function load() {
   loading.value = true
   error.value = ''
@@ -278,7 +273,6 @@ const stats = computed(() => {
   const all = rows.value
   const aktif = all.filter((r) => r.status === 'active')
   const unik = (list, key) => new Set(list.map((r) => r[key]).filter(Boolean)).size
-  // null pas loading biar StatCard tampil skeleton
   const v = (n) => (loading.value ? null : n)
   return [
     { label: 'Total Siswa', value: v(all.length), hint: `${unik(all, 'program')} program studi`, icon: 'users', tone: 'blue' },
@@ -290,7 +284,6 @@ const stats = computed(() => {
 
 watch(tab, () => (page.value = 1))
 
-// dari pencarian global: /guru/siswa-bimbingan?perusahaan=Nama -> langsung filter perusahaan itu
 watch(
   () => route.query.perusahaan,
   (nama) => {

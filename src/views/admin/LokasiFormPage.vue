@@ -226,7 +226,6 @@ const siswaPlaced = ref(new Set())
 const options = reactive({ perusahaan: [], gelombang: [] })
 const guruAll = ref([])
 const origGuruId = ref('')
-// ID user guru & siswa yang akunnya aktif. Akun nonaktif/terhapus tidak masuk.
 const akunAktif = ref(new Set())
 const isAkunAktif = (profil) => akunAktif.value.has(profil.user_id)
 
@@ -312,7 +311,6 @@ const guruOptions = computed(() => [
     return {
       value: String(g.id),
       label: `${g.user?.name ?? '—'}${aktif ? '' : ' (Nonaktif)'}`,
-      // guru yg udah terpasang tetap bisa kepilih biar edit ga error
       disabled: !aktif && String(g.id) !== origGuruId.value,
     }
   }),
@@ -407,7 +405,6 @@ async function loadOptions() {
     api.get('/api/gelombang'),
     fetchAllPages('/api/siswa'),
     fetchAllPages('/api/lokasi-pkl'),
-    // /api/guru & /api/siswa tidak membawa status akun, jadi diambil dari /api/users
     fetchAllPages('/api/users', { role_id: ROLE_ID_BY_NAME.guru }),
     fetchAllPages('/api/users', { role_id: ROLE_ID_BY_NAME.siswa }),
   ])

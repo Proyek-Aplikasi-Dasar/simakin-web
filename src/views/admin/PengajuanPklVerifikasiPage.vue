@@ -309,7 +309,6 @@ async function load() {
       ? fetchAllPages('/api/lokasi-pkl', { perusahaan_id: d.perusahaan.id, gelombang_id: d.gelombang.id })
       : Promise.reject(),
     d.status === 'pending' ? fetchAllPages('/api/guru') : Promise.resolve([]),
-    // /api/guru ga bawa status akun, ambil dari /api/users
     d.status === 'pending' ? fetchAllPages('/api/users', { role_id: ROLE_ID_BY_NAME.guru }) : Promise.resolve([]),
   ])
 

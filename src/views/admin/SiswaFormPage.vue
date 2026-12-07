@@ -368,7 +368,6 @@ watch(ttlText, (v) => {
   form.tanggal_lahir = tanggal
 })
 
-// ---- Tahun ajaran -> gelombang ----
 const tahunAjaranOptions = computed(() =>
   [...new Set(gelombangList.value.map((x) => x.tahun_ajaran).filter(Boolean))]
     .sort()

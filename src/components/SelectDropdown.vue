@@ -89,7 +89,7 @@ import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
-  options: { type: Array, default: () => [] }, // [{ value, label }]
+  options: { type: Array, default: () => [] }, 
   placeholder: { type: String, default: 'Pilih' },
   icon: { type: String, default: '' }, 
   id: { type: String, default: undefined },

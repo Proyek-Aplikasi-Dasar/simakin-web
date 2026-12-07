@@ -177,7 +177,6 @@ const tabs = [
   { key: 'libur', label: 'Libur' },
 ]
 
-// lebar kolom udah include padding 16px
 const columns = [
   { key: 'tanggal', label: 'Tanggal', width: 'w-[126px]' },
   { key: 'hari', label: 'Hari', width: 'w-[96px]' },
@@ -187,7 +186,6 @@ const columns = [
   { key: 'keterangan', label: 'Keterangan' },
 ]
 
-// endpoint periode per bulan (bulan + tahun), bukan rentang tanggal
 const bulanIni = toIso(new Date()).slice(0, 7)
 const range = reactive({ bulan: bulanIni })
 const applied = reactive({ bulan: bulanIni })
@@ -207,7 +205,6 @@ const forbidden = ref('')
 const activeTab = ref('semua')
 const page = ref(1)
 
-// balik dari detail, state dipulihin
 let restored = false
 useListState(`guru-riwayat-presensi-${props.id}`, ['/guru/presensi-siswa/'], {
   snapshot: () => ({ page: page.value, tab: activeTab.value, bulan: applied.bulan }),
@@ -227,7 +224,6 @@ const subline = computed(() =>
     : ''
 )
 
-// hadir/izin/sakit/libur dari BE, hari efektif dihitung di FE (hari kerja dipotong masa PKL & hari ini)
 const rekap = computed(() => {
   const c = rekapBe.value
   const total = c.hadir + c.izin + c.sakit + c.libur
@@ -242,12 +238,10 @@ function selectTab(key) {
   page.value = 1
 }
 
-// libur ga punya shift
 function jamShift(r) {
   return r.jam_shift_mulai && r.jam_shift_selesai ? `${jamOnly(r.jam_shift_mulai)}–${jamOnly(r.jam_shift_selesai)}` : '—'
 }
 
-// username guru = NIP
 async function loadSiswa() {
   try {
     const [s, lok] = await Promise.all([
@@ -276,7 +270,6 @@ async function loadRows() {
     const res = await api.get(`/api/absensi/siswa/${props.id}/periode`, { params: { bulan, tahun } })
     rows.value = [...(res.data.data ?? [])].sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)))
     rekapBe.value = { hadir: 0, izin: 0, sakit: 0, libur: 0, ...(res.data.rekap ?? {}) }
-    // load pertama abis restore, jangan reset page
     if (restored) restored = false
     else page.value = 1
   } catch (err) {
@@ -318,7 +311,6 @@ function exportCsv() {
 }
 
 onMounted(async () => {
-  // load presensi cuma kalo siswa ini bimbingan guru yg login
   if (await loadSiswa()) loadRows()
   else loading.value = false
 })

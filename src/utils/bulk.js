@@ -30,7 +30,6 @@ function filenameFrom(headers, fallback) {
   }
 }
 
-// Unduh hasil export .xlsx dari BE (mis. GET /api/jurusan/export). `name` dipakai sebagai nama file cadangan.
 export async function downloadExport(endpoint, name) {
   const res = await api.get(endpoint, { responseType: 'blob' })
   const today = new Date().toISOString().slice(0, 10)

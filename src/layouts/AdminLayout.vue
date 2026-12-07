@@ -142,14 +142,14 @@
             {{ today }}
           </span>
 
-          <router-link
-            to="/admin/notifikasi"
-            class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          <span
+            class="flex h-10 w-10 cursor-not-allowed items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 opacity-60"
             aria-label="Notifikasi"
-            title="Notifikasi"
+            aria-disabled="true"
+            title="Segera hadir"
           >
             <AppIcon name="bell" class="h-5 w-5" />
-          </router-link>
+          </span>
 
           <span class="hidden h-8 w-px bg-slate-200 sm:block"></span>
 
@@ -247,13 +247,13 @@ const menu = [
           { label: 'Jurnal Harian' }, 
           {label: 'Rekap Presensi & Jurnal', to: '/admin/rekap-presensi-jurnal'}],
       },
-      { label: 'Penilaian', icon: 'chart', to: '/admin/penilaian' },
+      { label: 'Penilaian', icon: 'chart' },
     ],
   },
   {
     title: 'LAINNYA',
     items: [
-      { label: 'Notifikasi', icon: 'bell', to: '/admin/notifikasi' },
+      { label: 'Notifikasi', icon: 'bell' },
       { label: 'Pengaturan Sistem', icon: 'settings', to: '/admin/pengaturan' },
     ],
   },

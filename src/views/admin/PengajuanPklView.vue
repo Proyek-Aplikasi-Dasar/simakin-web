@@ -401,7 +401,6 @@ import { useListState } from '../../composables/useListState'
 const toast = useToastStore()
 const PAGE_SIZE = 10
 
-// Sel berlabel di kartu HP (< sm): label kolom (data-label) di atas, nilai di bawah
 const mobileCell =
   'max-sm:col-span-2 max-sm:flex max-sm:flex-col max-sm:gap-1.5 max-sm:border-t max-sm:border-slate-200 max-sm:py-3 max-sm:before:text-[10px] max-sm:before:font-semibold max-sm:before:uppercase max-sm:before:tracking-[0.6px] max-sm:before:text-slate-500 max-sm:before:content-[attr(data-label)]'
 

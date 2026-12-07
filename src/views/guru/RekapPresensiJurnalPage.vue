@@ -70,7 +70,6 @@
           <button type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold hover:bg-slate-50" @click="load">Coba lagi</button>
         </div>
 
-        <!-- pas cetak perPage digedein biar semua baris ikut -->
         <AdminTable
           v-else
           v-model:page="page"
@@ -108,7 +107,6 @@
             </div>
           </template>
 
-          <!-- jurnal belum ada -->
           <template #cell-jurnal>
             <div class="flex flex-col">
               <span class="text-xs font-medium leading-[18px] text-slate-900">—</span>
@@ -154,7 +152,6 @@ const PAGE_SIZE = 5
 const AMBANG_BINA = 80
 const AMBANG_BAIK = 90
 
-// lebar kolom udah include padding 16px
 const columns = [
   { key: 'nama', label: 'Nama Siswa' },
   { key: 'nis', label: 'NIS', width: 'w-[88px]' },
@@ -176,7 +173,6 @@ const printing = ref(false)
 const draft = reactive({ search: '', periode: bulanIni, kelas: '' })
 const applied = reactive({ ...draft })
 
-// balik dari riwayat siswa, state dipulihin
 useListState('guru-rekap-presensi-jurnal', ['/guru/presensi-siswa/siswa/'], {
   snapshot: () => ({ page: page.value, applied: { ...applied } }),
   restore: (s) => {
@@ -191,7 +187,6 @@ const periodeNama = computed(() => {
   const [tahun, bulan] = applied.periode.split('-').map(Number)
   return new Date(tahun, bulan - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
 })
-// mentok sampe hari ini kalo bulan belum selesai
 const rentangLabel = computed(() => {
   const [tahun, bulan] = applied.periode.split('-').map(Number)
   const akhirBulan = new Date(tahun, bulan, 0)
@@ -202,9 +197,6 @@ const rentangLabel = computed(() => {
 const persen = (hadir, efektif) => (efektif > 0 ? Math.min(100, Math.round((hadir / efektif) * 100)) : null)
 const barColor = (p) => (p < AMBANG_BINA ? 'bg-red-700' : p < AMBANG_BAIK ? 'bg-yellow-700' : 'bg-emerald-700')
 
-// username guru = NIP
-// hari efektif = hari kerja (Sen-Jum) dalam periode, dipotong masa PKL & hari ini, dikurangi libur
-// hari tanpa presensi dianggap ga hadir
 async function load() {
   loading.value = true
   error.value = ''
@@ -279,20 +271,17 @@ const filtered = computed(() => {
 })
 
 const stats = computed(() => {
-  // null pas loading biar StatCard tampil skeleton
   const ada = filtered.value.filter((r) => r.persen !== null)
   const has = !loading.value && ada.length > 0
   const avg = has ? Math.round(ada.reduce((a, r) => a + r.persen, 0) / ada.length) : null
   return [
     { label: 'Rata-rata Kehadiran', value: has ? `${avg}%` : null, hint: `periode ${periodeNama.value}`, icon: 'calendar-check', tone: 'green' },
-    // jurnal belum ada endpoint, kartu kosong
     { label: 'Jurnal Terisi', value: null, hint: '', icon: 'file', tone: 'blue' },
     { label: `Siswa < ${AMBANG_BINA}% Hadir`, value: has ? ada.filter((r) => r.persen < AMBANG_BINA).length : null, hint: 'perlu pembinaan', icon: 'alert', tone: 'amber' },
     { label: 'Hari Efektif', value: has ? Math.max(...ada.map((r) => r.efektif)) : null, hint: rentangLabel.value, icon: 'calendar', tone: 'blue' },
   ]
 })
 
-// cetak semua baris hasil filter, bukan cuma halaman ini
 async function cetak() {
   const halaman = page.value
   printing.value = true
@@ -303,7 +292,6 @@ async function cetak() {
   page.value = halaman
 }
 
-// pakai BOM biar rapi di Excel, isi ngikut filter
 function exportCsv() {
   const lines = [
     ['Nama', 'NIS', 'Kelas', 'Periode', 'Hadir', 'Hari Efektif', 'Kehadiran (%)'],

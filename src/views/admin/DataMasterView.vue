@@ -384,8 +384,6 @@ const sekali = (nama, fn) => (tugas[nama] ??= fn())
 const muatJurusan = () => sekali('jurusan', () => jurusan.load())
 const muatKompetensi = () => sekali('kompetensi', () => kompetensi.load())
 
-// Jumlah kompetensi per program studi dihitung dari daftar kompetensi yang sudah dimuat (1 pass),
-// bukan 1 request per baris.
 function hitungKompetensiPerJurusan() {
   const map = Object.fromEntries(jurusan.rows.map((j) => [j.id, kompetensi.rows.length ? 0 : false]))
   for (const k of kompetensi.rows) {
@@ -397,7 +395,6 @@ function hitungKompetensiPerJurusan() {
 
 function muatTab(key) {
   if (key === 'jurusan') {
-    // Daftar jurusan & kompetensi dimuat paralel. Hitungan siswa: 1 request/baris (BE belum punya siswa_count).
     muatJurusan().then(() => {
       hitungPerBaris(jurusan.rows, siswaJurusan, (id) => totalDari('/api/siswa', { jurusan_id: id }))
     })

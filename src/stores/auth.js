@@ -31,7 +31,6 @@ export const useAuthStore = defineStore('auth', {
       try {
         const { data } = await api.get('/api/user', { skipAuthRedirect: true })
         this.setUser(data)
-        // sesi lama milik akun yang sudah dinonaktifkan ikut diakhiri
         if (!WEB_ROLES.includes(this.role) || data.status === 'nonaktif') {
           await this.logout()
         }

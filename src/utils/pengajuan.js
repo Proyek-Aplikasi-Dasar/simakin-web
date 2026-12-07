@@ -16,8 +16,6 @@ export function sumberPilihanLabel(value) {
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const TZ = 'Asia/Jakarta'
 
-// BE mengirim timestamp tanpa zona ('2026-11-23 10:15:00') sudah dalam WIB: baca komponennya apa adanya,
-// jangan lewat Date (akan dianggap zona browser dan bergeser di perangkat non-WIB).
 const WIB_PLAIN = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/
 
 function partsOf(iso) {

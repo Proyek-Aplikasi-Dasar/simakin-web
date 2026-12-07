@@ -171,7 +171,6 @@ import { useListState } from '../../composables/useListState'
 
 const PAGE_SIZE = 9
 
-// lebar kolom udah include padding 16px
 const columns = [
   { key: 'nama', label: 'Nama Siswa' },
   { key: 'nis', label: 'NIS', width: 'w-[80px]' },
@@ -196,7 +195,6 @@ const waktuAbsen = ref(null)
 const draft = reactive({ search: '', tanggal: toIso(new Date()), kelas: '', perusahaan: '' })
 const applied = reactive({ ...draft })
 
-// balik dari detail, state list dipulihin
 useListState('guru-presensi-siswa', ['/guru/presensi-siswa/'], {
   snapshot: () => ({ page: page.value, tab: tab.value, applied: { ...applied } }),
   restore: (s) => {
@@ -213,7 +211,6 @@ async function loadWaktuAbsen() {
     const row = res.data?.data?.[0]
     if (row?.mulai && row?.selesai) waktuAbsen.value = { mulai: jamOnly(row.mulai), selesai: jamOnly(row.selesai) }
   } catch {
-    // cuma info tambahan, abaikan
   }
 }
 
@@ -221,7 +218,6 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    // username guru = NIP
     const nip = auth.user?.username
     if (!nip) throw new Error('Data akun guru tidak ditemukan.')
 
@@ -306,7 +302,6 @@ const tabs = computed(() => [
 ])
 
 const stats = computed(() => {
-  // null pas loading biar StatCard tampil skeleton
   const v = (n) => (loading.value ? null : n)
   return [
     { label: 'Hadir', value: v(count('hadir')), hint: loading.value ? '' : `dari ${base.value.length} siswa aktif`, icon: 'user-check', tone: 'green' },
@@ -329,7 +324,6 @@ const detailLink = (r) =>
     ? `/guru/presensi-siswa/${r.absensiId}`
     : `/guru/presensi-siswa/belum/${r.siswaId}?tanggal=${applied.tanggal}`
 
-// BE udah batasin ke siswa bimbingan guru
 async function exportExcel() {
   if (tab.value === 'belum') {
     toast.show('Siswa yang belum presensi tidak ada di data ekspor.', 'error')

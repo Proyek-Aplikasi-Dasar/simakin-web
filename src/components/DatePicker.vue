@@ -88,7 +88,6 @@
           </div>
         </template>
 
-        <!-- Bulan -->
         <div v-else-if="view === 'months'" class="grid grid-cols-3 gap-2 py-1">
           <button
             v-for="m in monthCells"
@@ -111,7 +110,6 @@
           </button>
         </div>
 
-        <!-- Tahun -->
         <div v-else class="grid grid-cols-3 gap-2 py-1">
           <button
             v-for="y in yearCells"

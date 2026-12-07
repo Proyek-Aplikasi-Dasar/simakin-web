@@ -20,7 +20,6 @@ export const useToastStore = defineStore('toast', {
       }
 
       const id = nextId++
-      // duration & stamp dipakai ToastNotification untuk progress bar
       this.items.push({ id, message, type, duration, stamp: 0 })
       if (this.items.length > MAX_TOASTS) this.dismiss(this.items[0].id)
       this.schedule(id, duration)

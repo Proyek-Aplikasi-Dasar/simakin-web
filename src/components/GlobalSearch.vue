@@ -81,7 +81,6 @@ import AppIcon from './AppIcon.vue'
 const props = defineProps({
   menuItems: { type: Array, default: () => [] },
   searchData: { type: Boolean, default: true },
-  // admin: cari semua siswa & perusahaan; guru: hanya siswa bimbingan & perusahaan tempat PKL mereka
   scope: { type: String, default: 'admin', validator: (v) => ['admin', 'guru'].includes(v) },
 })
 
@@ -134,11 +133,8 @@ const kosong = computed(
 let timer = null
 let seq = 0
 
-// 1 penempatan per siswa: active > pending > completed, cancelled dilewati (sama dgn SiswaBimbinganView)
 const URUTAN = { active: 3, pending: 2, completed: 1 }
 
-// username guru = NIP, dicocokin ke guru.nip di penempatan PKL.
-// fetchAllPages di-cache 60 detik & dipakai bareng halaman Siswa Bimbingan, jadi ngetik berulang tidak nembak API terus.
 async function bimbinganGuru() {
   const nip = auth.user?.username
   if (!nip) throw new Error('NIP guru tidak ditemukan')
@@ -154,7 +150,6 @@ async function bimbinganGuru() {
   return [...perSiswa.values()]
 }
 
-// alamat perusahaan tidak ikut di /api/lokasi-pkl, jadi diambil dari /api/perusahaan (juga di-cache)
 async function alamatPerusahaan() {
   const rows = await fetchAllPages('/api/perusahaan')
   return new Map(rows.map((p) => [p.id, p.alamat ?? '']))
@@ -182,7 +177,6 @@ async function cariGuru(t, mine) {
     for (const l of list) {
       if (!l.perusahaan?.nama) continue
       const pr = { ...l.perusahaan, alamat: alamatRes.get(l.perusahaan.id) ?? '' }
-      // sama dgn admin: BE /api/perusahaan cari di nama ATAU alamat
       if (!`${pr.nama} ${pr.alamat}`.toLowerCase().includes(kecilT)) continue
       const ada = perusahaanMap.get(pr.nama)
       if (ada) ada.jumlah++

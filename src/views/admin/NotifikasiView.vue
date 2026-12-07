@@ -167,7 +167,6 @@ import SkeletonRows from '../../components/SkeletonRows.vue'
 
 const PAGE_SIZE = 10
 
-// BE (simakin-api) belum punya endpoint notifikasi/pengumuman. Ubah ke true setelah tersedia.
 const apiReady = false
 
 const router = useRouter()

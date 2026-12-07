@@ -77,7 +77,7 @@ import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
   show: Boolean,
-  user: { type: Object, default: null }, // { id, name }
+  user: { type: Object, default: null }, 
 })
 const emit = defineEmits(['close', 'saved'])
 

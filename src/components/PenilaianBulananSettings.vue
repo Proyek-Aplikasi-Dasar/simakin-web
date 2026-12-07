@@ -69,7 +69,6 @@ import AppIcon from './AppIcon.vue'
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
-// BE belum punya endpoint pengaturan penilaian bulanan: semua kontrol disabled.
 const bulanAktif = ref(Array(12).fill(false))
 const aktif = computed(() => bulanAktif.value.filter(Boolean).length)
 </script>

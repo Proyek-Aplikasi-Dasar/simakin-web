@@ -95,7 +95,6 @@ const props = defineProps({
 
 const router = useRouter()
 
-// rows = baris field (2 field = 2 kolom). select: sumber opsi dropdown.
 const CONFIG = {
   jurusan: {
     label: 'Program Studi',

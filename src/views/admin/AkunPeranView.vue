@@ -320,10 +320,8 @@ const draftRole = ref('')
 const draftStatus = ref('')
 const applied = reactive({ search: '', role: '', status: '' })
 
-// Tab Nonaktif = semua peran dengan status nonaktif (BE belum punya filter status, disaring di FE)
 const activeTab = computed(() => applied.role || (applied.status === 'nonaktif' ? 'nonaktif' : 'semua'))
 
-// Hapus akun langsung (beda dengan nonaktif; status aktif/nonaktif diatur lewat Edit Akun).
 const target = ref(null)
 const working = ref(false)
 const actionDone = ref(false)
@@ -395,7 +393,6 @@ async function loadUsers() {
     if (applied.search) params.search = applied.search
     if (applied.role) params.role_id = ROLE_ID_BY_NAME[applied.role]
 
-    // GET /api/users belum punya parameter status: ambil semua halaman, saring di FE
     if (applied.status) {
       clearRequestCache()
       const semua = await fetchAllPages('/api/users', params)
@@ -447,7 +444,6 @@ async function loadCounts() {
   loadingCounts.value = false
 }
 
-// Filter dropdown langsung jalan; pencarian teks lewat tombol Terapkan / Enter
 watch([draftRole, draftStatus], () => {
   if (draftRole.value !== applied.role || draftStatus.value !== applied.status) applyDropdowns()
 })
@@ -501,7 +497,6 @@ async function confirmAction() {
   working.value = true
   try {
     await hapusAkun(row.id, row.role, row.profilId)
-    // Baris terakhir di halaman ini terhapus: mundur satu halaman
     if (rows.value.length === 1 && page.value > 1) page.value -= 1
     actionDone.value = true
     await Promise.all([loadUsers(), loadCounts()])

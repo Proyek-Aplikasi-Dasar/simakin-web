@@ -552,7 +552,6 @@ async function confirmDeactivate() {
   if (['guru', 'siswa'].includes(form.role) && penempatan.value === null) return
   deactivating.value = true
   try {
-    // BE yang mencabut sesi, memberi peringatan untuk guru, dan membatalkan penempatan siswa yang aktif
     hasilNonaktif.value = await nonaktifkanAkun(props.id)
     statusAwal.value = false
     deactivateDone.value = true
@@ -568,7 +567,6 @@ async function confirmDeactivate() {
 }
 
 async function applyStatus() {
-  // menonaktifkan wajib lewat dialog konfirmasi
   if (!statusAktif.value) {
     openDeactivate()
     return false

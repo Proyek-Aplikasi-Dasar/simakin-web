@@ -12,7 +12,6 @@
         <AppIcon name="arrow-left" class="h-4 w-4" />
         Kembali
       </router-link>
-      <!-- chat belum ada endpoint -->
       <span
         title="Segera hadir"
         class="flex h-10 cursor-not-allowed items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white opacity-50"
@@ -108,7 +107,6 @@
             </ul>
           </section>
 
-          <!-- jurnal belum ada endpoint -->
           <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
             <CardHeader title="Jurnal Terbaru" description="Jurnal yang dikirim siswa." />
             <p class="border-t border-slate-100 px-6 py-10 text-center text-sm text-slate-400">Data jurnal belum tersedia.</p>
@@ -116,7 +114,6 @@
         </div>
 
         <div class="flex min-w-0 flex-col gap-6">
-          <!-- penilaian bulanan belum ada endpoint -->
           <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
             <CardHeader title="Nilai Bulanan" description="Diisi pembimbing industri." />
             <p class="border-t border-slate-100 px-6 py-10 text-center text-sm text-slate-400">Data nilai bulanan belum tersedia.</p>
@@ -168,11 +165,10 @@ const props = defineProps({
 const auth = useAuthStore()
 const backTo = '/guru/siswa-bimbingan'
 
-// 1 penempatan siswa ini milik guru yang login: active > pending > completed, cancelled dilewati
 const URUTAN = { active: 3, pending: 2, completed: 1 }
 
 const loading = ref(true)
-const notice = ref(null) // { text, retry }
+const notice = ref(null) 
 const siswa = ref({})
 const lokasi = ref({})
 const gelombang = ref(null)
@@ -193,7 +189,6 @@ const ttl = computed(() => {
 })
 const ortu = computed(() => [siswa.value.nama_ortu, siswa.value.telp_ortu].filter(Boolean).join(' · '))
 
-// BE ngurutin presensi dari yang terbaru
 const presensiTerbaru = computed(() => absensi.value.slice(0, 4))
 
 function jamShift(a) {
@@ -211,14 +206,12 @@ const stats = computed(() => {
       hint: absLoading.value ? 'memuat…' : `${k.hadir} hadir · ${k.izin} izin · ${k.sakit} sakit`,
       emptyHint: absLoading.value ? 'memuat…' : 'Belum ada presensi',
     },
-    // jurnal, penilaian bulanan, dan nilai akhir belum ada endpoint
     { label: 'Jurnal Terkirim', icon: 'file', tone: 'blue', value: null, emptyHint: 'Belum tersedia' },
     { label: 'Rata-rata Nilai Bulanan', icon: 'chart', tone: 'blue', value: null, emptyHint: 'Belum tersedia' },
     { label: 'Nilai Akhir', icon: 'award', tone: 'amber', value: null, emptyHint: 'Belum tersedia' },
   ]
 })
 
-// username guru = NIP, dicocokin ke guru.nip di penempatan PKL
 async function load() {
   loading.value = true
   notice.value = null
@@ -248,7 +241,6 @@ async function load() {
     siswa.value = s.data.data
     lokasi.value = milikGuru
 
-    // presensi dimuat di belakang layar, tidak menahan halaman
     fetchAllPages('/api/absensi', { siswa_id: props.id })
       .then((rows) => {
         absensi.value = rows

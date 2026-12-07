@@ -30,7 +30,6 @@
           </button>
         </div>
 
-        <!-- progress bar waktu tampil; key=stamp supaya animasinya mulai ulang kalau toast yang sama muncul lagi -->
         <div v-if="t.duration > 0" class="h-1 w-full bg-slate-100">
           <div
             :key="t.stamp"
@@ -49,7 +48,6 @@ import AppIcon from './AppIcon.vue'
 
 const toast = useToastStore()
 
-// Kelas ditulis utuh (bukan disusun dari string) supaya tidak dibuang Tailwind saat build
 const STYLES = {
   success: { title: 'Berhasil', icon: 'circle-check', bubble: 'bg-emerald-50 text-emerald-600', bar: 'bg-emerald-500' },
   error: { title: 'Gagal', icon: 'circle-x', bubble: 'bg-red-50 text-red-600', bar: 'bg-red-500' },
