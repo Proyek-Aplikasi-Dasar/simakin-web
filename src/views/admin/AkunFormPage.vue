@@ -176,10 +176,10 @@
       icon="shield"
       title="Nonaktifkan akun?"
       :message="pesanNonaktif(form.role, penempatan)"
-      :confirm-label="guruTerikat(form.role, penempatan) ? 'Atur Penempatan' : 'Nonaktifkan'"
+      confirm-label="Nonaktifkan"
       :loading-label="penempatan === null ? 'Memeriksa...' : 'Memproses...'"
       done-title="Akun dinonaktifkan"
-      done-message="Akun sudah dinonaktifkan dan tidak bisa login."
+      :done-message="deactivateMessage"
       done-label="Kembali ke daftar"
       :loading="deactivating || penempatan === null"
       :done="deactivateDone"
@@ -191,7 +191,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
@@ -207,7 +207,7 @@ import { ROLE_ID_BY_NAME, ROLE_MAP } from '../../constants/roles'
 import SwitchRow from '../../components/SwitchRow.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import { useAuthStore } from '../../stores/auth'
-import { AKUN_STATUS, fetchPenempatanBerjalan, pesanNonaktif, nonaktifkanAkun, guruTerikat } from '../../utils/akun'
+import { AKUN_STATUS, fetchPenempatanBerjalan, pesanNonaktif, nonaktifkanAkun } from '../../utils/akun'
 
 const props = defineProps({
   id: { type: String, default: null },
@@ -289,8 +289,6 @@ const pwSaving = ref(false)
 const localErrors = reactive({ nama: '', nip: '', telp: '' })
 const pwErrors = reactive({ password: '', confirmation: '' })
 
-// Status akun: PUT /api/users/{id} dengan body { status: 'aktif' | 'nonaktif' }.
-// Login ditolak BE untuk akun nonaktif.
 const statusAktif = ref(true)
 const statusAwal = ref(true)
 const deactivateOpen = ref(false)
@@ -298,9 +296,15 @@ const deactivating = ref(false)
 const deactivateDone = ref(false)
 const profilId = ref(null)
 const penempatan = ref(null)
-
+const hasilNonaktif = ref(null)
+const deactivateMessage = computed(() =>
+  hasilNonaktif.value?.warning
+    ? `Akun sudah dinonaktifkan dan tidak bisa login. ${hasilNonaktif.value.warning}`
+    : 'Akun sudah dinonaktifkan dan tidak bisa login.'
+)
 async function openDeactivate() {
   penempatan.value = null
+  hasilNonaktif.value = null
   deactivateOpen.value = true
   try {
     penempatan.value = await fetchPenempatanBerjalan(form.role, profilId.value)
@@ -546,27 +550,10 @@ async function submitPassword() {
 async function confirmDeactivate() {
   if (deactivating.value) return
   if (['guru', 'siswa'].includes(form.role) && penempatan.value === null) return
-  if (guruTerikat(form.role, penempatan.value)) {
-    cancelDeactivate()
-    // tunggu status dirty ter-update (statusAktif baru dikembalikan); perubahan form lain tetap memicu peringatan
-    await nextTick()
-    // langsung ke form edit penempatan siswa guru ini, dan kembali ke halaman akun ini setelah simpan
-    const first = Array.isArray(penempatan.value) ? penempatan.value[0] : null
-    router.push(
-      first
-        ? {
-            path: `/admin/lokasi-penempatan/penempatan/${first.id}/edit`,
-            query: { guru_id: profilId.value, back: `/admin/akun-peran/${props.id}/edit` },
-          }
-        : '/admin/lokasi-penempatan'
-    )
-    return
-  }
   deactivating.value = true
   try {
-    if (!(await nonaktifkanAkun(props.id, form.role, profilId.value))) {
-      toast.show('Akun nonaktif, tetapi penempatan PKL gagal dibatalkan. Batalkan di Lokasi & Penempatan.', 'error')
-    }
+    // BE yang mencabut sesi, memberi peringatan untuk guru, dan membatalkan penempatan siswa yang aktif
+    hasilNonaktif.value = await nonaktifkanAkun(props.id)
     statusAwal.value = false
     deactivateDone.value = true
   } catch (err) {

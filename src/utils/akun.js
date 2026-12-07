@@ -24,37 +24,78 @@ export async function fetchPenempatanBerjalan(role, profilId) {
   return rows.filter((l) => MEMAKAI_KUOTA.includes(l.status))
 }
 
-export function guruTerikat(role, list) {
-  return role === 'guru' && (list === false || !!list?.length)
+// BE tidak lagi memblokir penonaktifan guru (hanya memberi peringatan), jadi tidak ada lagi guru yang "terikat".
+// Dipertahankan agar import lama tetap jalan.
+export function guruTerikat() {
+  return false
 }
 
+// Pesan di dialog Nonaktifkan. `list`: null = sedang diperiksa, false = gagal diperiksa, array = penempatan berjalan.
+// Dampak mengikuti PUT /api/users/{id} (status: nonaktif) di BE:
+// sesi/token dicabut; guru hanya diberi peringatan; penempatan siswa berstatus active dibatalkan.
 export function pesanNonaktif(role, list) {
-  const dasar = 'Akun ini tidak bisa login lagi.'
-  if (!['guru', 'siswa'].includes(role)) return `${dasar} Akun bisa diaktifkan kembali.`
+  const dasar = 'Akun ini tidak bisa login lagi dan semua sesi loginnya langsung dikeluarkan.'
+  const kembali = 'Akun bisa diaktifkan kembali kapan saja.'
+  if (!['guru', 'siswa'].includes(role)) return `${dasar} ${kembali}`
   if (list === null) return `${dasar} Memeriksa penempatan PKL…`
   if (list === false) {
     return role === 'siswa'
-      ? `${dasar} Penempatan PKL belum bisa diperiksa; jika ada yang berjalan akan dibatalkan permanen.`
-      : 'Penempatan PKL belum bisa diperiksa, jadi guru belum bisa dinonaktifkan. Coba lagi nanti.'
+      ? `${dasar} Penempatan PKL belum bisa diperiksa; jika ada yang aktif, akan dibatalkan. ${kembali}`
+      : `${dasar} Penempatan PKL belum bisa diperiksa. ${kembali}`
   }
-  if (!list.length) return `${dasar} Tidak ada penempatan PKL yang berjalan. Akun bisa diaktifkan kembali.`
+  const aktif = list.filter((l) => l.status === 'active')
   if (role === 'guru') {
-    const tempat = [...new Set(list.map((l) => l.perusahaan?.nama).filter(Boolean))].join(', ')
-    return `Guru ini masih membimbing ${list.length} siswa PKL${tempat ? ` di ${tempat}` : ''}. Alihkan siswanya ke guru lain dulu, baru akun bisa dinonaktifkan.`
+    if (!aktif.length) return `${dasar} Tidak ada siswa PKL aktif yang dibimbing. ${kembali}`
+    const tempat = [...new Set(aktif.map((l) => l.perusahaan?.nama).filter(Boolean))].join(', ')
+    return `${dasar} Guru ini masih membimbing ${aktif.length} siswa PKL yang berstatus aktif${tempat ? ` di ${tempat}` : ''}. Penempatan siswa tidak berubah, alihkan ke guru lain lewat Lokasi & Penempatan bila perlu.`
   }
-  const tempat = list.map((l) => l.perusahaan?.nama).filter(Boolean).join(', ')
-  return `${dasar} Penempatan PKL${tempat ? ` di ${tempat}` : ''} akan DIBATALKAN dan tidak bisa dipulihkan. Presensi dan jurnal tidak bisa diakses.`
+  if (!aktif.length) return `${dasar} Tidak ada penempatan PKL aktif yang terdampak. ${kembali}`
+  const tempat = aktif.map((l) => l.perusahaan?.nama).filter(Boolean).join(', ')
+  return `${dasar} Penempatan PKL aktif${tempat ? ` di ${tempat}` : ''} akan DIBATALKAN dan tidak ikut aktif lagi saat akun diaktifkan kembali. Siswa tidak bisa memakai presensi dan jurnal.`
 }
 
-export async function nonaktifkanAkun(userId, role, profilId) {
-  await api.put(`/api/users/${userId}`, { status: 'nonaktif' })
-  if (role !== 'siswa') return true
+// PUT /api/users/{id} { status: 'nonaktif' }. Dampaknya (cabut sesi, peringatan guru, pembatalan penempatan siswa)
+// dikerjakan BE; respons berisi `warning`, `siswa_bimbingan_count`, `lokasi_dibatalkan`, `siswa_masih_pkl`.
+// Mengembalikan isi respons itu. Argumen kedua dan ketiga tidak dipakai lagi, dipertahankan untuk pemanggil lama.
+export async function nonaktifkanAkun(userId) {
   try {
-    const list = await fetchPenempatanBerjalan(role, profilId)
-    for (const l of list) await api.put(`/api/lokasi-pkl/${l.id}/status`, { status: 'cancelled' })
-    return true
-  } catch {
-    return false
+    const { data } = await api.put(`/api/users/${userId}`, { status: 'nonaktif' })
+    return data ?? {}
+  } finally {
+    clearRequestCache()
+  }
+}
+
+// PUT /api/users/{id} { status: 'aktif' }. Penempatan siswa yang sudah dibatalkan tidak dipulihkan oleh BE.
+export async function aktifkanAkun(userId) {
+  try {
+    const { data } = await api.put(`/api/users/${userId}`, { status: 'aktif' })
+    return data ?? {}
+  } finally {
+    clearRequestCache()
+  }
+}
+
+// Hapus akun langsung (beda dengan nonaktif). Endpoint mengikuti BE per peran:
+// - guru  : DELETE /api/guru/{id}  -> BE menghapus guru sekaligus akunnya
+// - siswa : DELETE /api/siswa/{id} -> BE hanya soft delete siswa & membiarkan akun, jadi akun ikut dihapus
+//           lewat DELETE /api/users/{id} supaya tidak tersisa di Akun & Peran
+// - admin : DELETE /api/users/{id} (422 CANNOT_DELETE_SELF bila menghapus akun sendiri)
+export async function hapusAkun(userId, role, profilId) {
+  try {
+    if (role === 'guru' && profilId) {
+      const { data } = await api.delete(`/api/guru/${profilId}`)
+      return data ?? {}
+    }
+    if (role === 'siswa' && profilId) await api.delete(`/api/siswa/${profilId}`)
+    if (!userId) return {}
+    try {
+      const { data } = await api.delete(`/api/users/${userId}`)
+      return data ?? {}
+    } catch (err) {
+      if (role === 'siswa' && err.response?.status === 404) return {}
+      throw err
+    }
   } finally {
     clearRequestCache()
   }

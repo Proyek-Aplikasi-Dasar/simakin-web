@@ -229,9 +229,7 @@ const menu = [
     title: 'PKL',
     items: [
       {
-        label: 'Pengajuan PKL',
-        icon: 'clipboard-list',
-        to: '/admin/pengajuan-pkl',
+        label: 'Pengajuan PKL', icon: 'clipboard-list', to: '/admin/pengajuan-pkl',
         get badge() {
           return pengajuanPending.value > 0 ? pengajuanPending.value : null
         },
@@ -243,10 +241,11 @@ const menu = [
     title: 'MONITORING',
     items: [
       {
-        label: 'Presensi & Jurnal',
-        icon: 'clipboard-check',
-        to: '/admin/presensi-siswa',
-        children: [{ label: 'Presensi Siswa', to: '/admin/presensi-siswa' }, { label: 'Jurnal Harian' }, {label: 'Rekap Presensi & Jurnal', to: '/admin/rekap-presensi-jurnal'}],
+        label: 'Presensi & Jurnal', icon: 'clipboard-check', to: '/admin/presensi-siswa',
+        children: [
+          { label: 'Presensi Siswa', to: '/admin/presensi-siswa' }, 
+          { label: 'Jurnal Harian' }, 
+          {label: 'Rekap Presensi & Jurnal', to: '/admin/rekap-presensi-jurnal'}],
       },
       { label: 'Penilaian', icon: 'chart', to: '/admin/penilaian' },
     ],

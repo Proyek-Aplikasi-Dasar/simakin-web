@@ -121,7 +121,6 @@
           <CardHeader title="Aktivitas Terbaru" description="Dari aplikasi siswa." />
           <SkeletonRows v-if="absLoading" :rows="3" :cols="2" :avatar="false" :action="false" />
           <ul v-else class="flex flex-col gap-1 px-4 pb-4 sm:px-6">
-            <!-- Presensi: data nyata dari GET /api/absensi?siswa_id= (presensi terbaru). -->
             <li v-if="terbaru" class="flex items-start gap-4 rounded-xl p-4">
               <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                 <AppIcon name="pin" class="h-5 w-5" />
@@ -148,7 +147,6 @@
               </div>
             </li>
 
-            <!-- Jurnal & Penilaian: endpoint belum ada di API, ditampilkan nonaktif tanpa data. -->
             <li class="flex items-start gap-4 rounded-xl p-4 opacity-60" aria-disabled="true" title="Belum tersedia">
               <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
                 <AppIcon name="book-check" class="h-5 w-5" />
@@ -182,7 +180,6 @@
               <AppIcon name="calendar-check" class="h-5 w-5" />
               Riwayat Presensi
             </router-link>
-            <!-- Halaman jurnal & penilaian sudah ada (UI sesuai Figma); isinya nonaktif sampai endpoint API tersedia. -->
             <router-link
               :to="`${backTo}/${id}/jurnal`"
               class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-5 text-slate-900 hover:bg-slate-50"
@@ -268,7 +265,6 @@ const subline = computed(() =>
 const periode = computed(() =>
   gelombang.value ? `${formatDate(gelombang.value.praktik_mulai)} – ${formatDate(gelombang.value.praktik_selesai)}` : ''
 )
-// API mengurutkan absensi dari yang terbaru, jadi elemen pertama adalah presensi terakhir.
 const terbaru = computed(() => absensi.value[0] ?? null)
 
 function aktivitasSub(a) {
@@ -343,8 +339,6 @@ async function load() {
   absensi.value = []
   absLoading.value = true
 
-  // Riwayat presensi (paling berat) dimuat paralel di belakang layar dan tidak menahan halaman.
-  // Request-nya tetap berjalan bersamaan dengan data siswa, jadi tidak menambah waktu total.
   fetchAllPages('/api/absensi', { siswa_id: props.id })
     .then((rows) => {
       absensi.value = rows
@@ -365,7 +359,6 @@ async function load() {
     lokasiList.value = lok.data.data
     lokasi.value = pickLokasi(lokasiList.value)
 
-    // /api/siswa ga bawa status akun, ambil dari /api/users/{id}
     const uid = siswa.value.user_id ?? siswa.value.user?.id
     akunNonaktif.value = false
     if (uid) {

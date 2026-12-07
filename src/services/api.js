@@ -44,7 +44,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    // Request yang sengaja dibatalkan (AbortController/cancel) bukan error jaringan: jangan tampilkan toast
+    // Request yang sengaja dibatalkan (AbortController/cancel) bukan error jaringan
     if (axios.isCancel(error)) return Promise.reject(error)
 
     const { response, config } = error
@@ -78,7 +78,7 @@ api.interceptors.response.use(
 
         // Di halaman tamu (login, lupa password) tidak perlu toast/redirect
         if (!router.currentRoute.value.meta.guestOnly) {
-          toast.show('Sesi berakhir, silakan login kembali.', 'error')
+          toast.show('Sesi berakhir. Akun Anda mungkin dinonaktifkan atau kata sandinya direset, silakan login kembali.', 'error')
           router.push('/')
         }
       }

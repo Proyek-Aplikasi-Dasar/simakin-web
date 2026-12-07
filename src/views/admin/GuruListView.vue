@@ -122,7 +122,7 @@
     <ConfirmDialog
       :show="!!toDelete"
       title="Hapus guru pembimbing?"
-      message="Data guru dan akun login (NIP) akan dihapus. Siswa bimbingannya perlu dialihkan ke guru lain."
+      message="Data guru dan akun login (NIP) akan dihapus. Siswa bimbingannya perlu dialihkan ke guru lain. Untuk menghentikan akses sementara, gunakan Nonaktifkan di menu Akun & Peran."
       :loading="deleting"
       :done="deleteDone"
       @cancel="toDelete = null"

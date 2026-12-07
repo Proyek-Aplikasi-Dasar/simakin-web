@@ -140,7 +140,7 @@
     <ConfirmDialog
       :show="!!toDelete"
       title="Hapus siswa PKL?"
-      message="Data siswa, akun login (NIS), presensi, dan jurnal akan terhapus permanen dan tidak bisa dikembalikan."
+      message="Data siswa dan akun login (NIS) akan dihapus dan tidak bisa login lagi. Riwayat presensi dan jurnal tetap tersimpan di sistem. Untuk menghentikan akses sementara, gunakan Nonaktifkan di menu Akun & Peran."
       :loading="deleting"
       :done="deleteDone"
       @cancel="toDelete = null"
@@ -155,7 +155,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import api, { getErrorMessage } from '../../services/api'
 import { useToastStore } from '../../stores/toast'
 import { fetchAllPages, groupBySiswa, pklStatusOf, PKL_STATUS } from '../../utils/siswa'
-import { fetchProfilNonaktif } from '../../utils/akun'
+import { fetchProfilNonaktif, hapusAkun } from '../../utils/akun'
 import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
 import StatCard from '../../components/StatCard.vue'
@@ -342,7 +342,8 @@ async function confirmDelete() {
   if (!target || deleting.value) return
   deleting.value = true
   try {
-    await api.delete(`/api/siswa/${target.id}`)
+    const userId = siswa.value.find((s) => s.id === target.id)?.user_id ?? null
+    await hapusAkun(userId, 'siswa', target.id)
     deleteDone.value = true 
     siswa.value = siswa.value.filter((s) => s.id !== target.id)
   } catch (err) {

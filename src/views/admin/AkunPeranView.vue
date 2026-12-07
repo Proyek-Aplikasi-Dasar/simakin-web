@@ -120,7 +120,7 @@
             <div class="hidden w-[140px] sm:block"><span class="block h-3 w-28 animate-pulse rounded bg-slate-200"></span></div>
             <div class="hidden w-[100px] sm:block"><span class="block h-6 w-16 animate-pulse rounded-full bg-slate-100"></span></div>
             <div class="flex shrink-0 justify-end gap-2 sm:w-[140px] sm:gap-2.5">
-              <span v-for="b in 2" :key="b" class="h-10 w-10 animate-pulse rounded-xl bg-slate-100 max-sm:last:hidden"></span>
+              <span v-for="b in 2" :key="b" class="h-10 w-10 animate-pulse rounded-xl bg-slate-100"></span>
             </div>
           </div>
         </div>
@@ -212,10 +212,10 @@
               <button
                 type="button"
                 :disabled="row.id === auth.user?.id"
-                :title="row.id === auth.user?.id ? 'Tidak dapat menonaktifkan akun sendiri' : row.aktif ? 'Nonaktifkan akun' : 'Hapus akun'"
-                :aria-label="row.aktif ? 'Nonaktifkan akun' : 'Hapus akun'"
+                :title="row.id === auth.user?.id ? 'Tidak dapat menghapus akun sendiri' : 'Hapus akun'"
+                aria-label="Hapus akun"
                 class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-600"
-                @click="askDelete(row)"
+                @click="askHapus(row)"
               >
                 <AppIcon name="trash" class="h-5 w-5" />
               </button>
@@ -236,13 +236,13 @@
     </div>
 
     <ConfirmDialog
-      :show="!!userToDelete"
+      :show="!!target"
       v-bind="dialogText"
-      :loading="deleting"
-      :done="deleteDone"
-      @cancel="userToDelete = null"
-      @close="closeDelete"
-      @confirm="confirmDelete"
+      :loading="working"
+      :done="actionDone"
+      @cancel="closeDialog"
+      @close="closeDialog"
+      @confirm="confirmAction"
     />
   </div>
 </template>
@@ -250,13 +250,12 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import api, { getErrorMessage } from '../../services/api'
-import { useRouter } from 'vue-router'
 import { fetchAllPages } from '../../utils/siswa'
 import { clearRequestCache } from '../../utils/requestCache'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { ROLE_MAP, ROLE_ID_BY_NAME } from '../../constants/roles'
-import { AKUN_STATUS, formatLoginTerakhir, fetchPenempatanBerjalan, pesanNonaktif, nonaktifkanAkun, guruTerikat } from '../../utils/akun'
+import { AKUN_STATUS, formatLoginTerakhir, hapusAkun } from '../../utils/akun'
 import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
 import StatCard from '../../components/StatCard.vue'
@@ -267,7 +266,6 @@ import SelectDropdown from '../../components/SelectDropdown.vue'
 import { useListState } from '../../composables/useListState'
 import { useSearchShortcut } from '../../composables/useSearchShortcut'
 
-const router = useRouter()
 const auth = useAuthStore()
 const toast = useToastStore()
 
@@ -276,6 +274,7 @@ const tabs = [
   { key: 'admin', label: 'Admin' },
   { key: 'guru', label: 'Guru' },
   { key: 'siswa', label: 'Siswa' },
+  { key: 'nonaktif', label: 'Nonaktif' },
 ]
 
 const roleItems = [
@@ -312,7 +311,7 @@ const loading = ref(false)
 const error = ref('')
 const page = ref(1)
 const meta = reactive({ total: 0, from: 0, to: 0, last_page: 1 })
-const counts = reactive({ semua: null, admin: null, guru: null, siswa: null })
+const counts = reactive({ semua: null, admin: null, guru: null, siswa: null, nonaktif: null })
 const loadingCounts = ref(true)
 
 
@@ -321,46 +320,29 @@ const draftRole = ref('')
 const draftStatus = ref('')
 const applied = reactive({ search: '', role: '', status: '' })
 
-const activeTab = computed(() => applied.role || 'semua')
+// Tab Nonaktif = semua peran dengan status nonaktif (BE belum punya filter status, disaring di FE)
+const activeTab = computed(() => applied.role || (applied.status === 'nonaktif' ? 'nonaktif' : 'semua'))
 
-const userToDelete = ref(null)
-const deleting = ref(false)
-const deleteDone = ref(false)
-const penempatan = ref(null)
+// Hapus akun langsung (beda dengan nonaktif; status aktif/nonaktif diatur lewat Edit Akun).
+const target = ref(null)
+const working = ref(false)
+const actionDone = ref(false)
 
-async function askDelete(row) {
-  userToDelete.value = row
-  penempatan.value = null
-  if (!row.aktif) return
-  let hasil
-  try {
-    hasil = await fetchPenempatanBerjalan(row.role, row.profilId)
-  } catch {
-    hasil = false
-  }
-  if (userToDelete.value?.id === row.id) penempatan.value = hasil
+function askHapus(row) {
+  target.value = row
+  actionDone.value = false
 }
 
-// Akun aktif: tombol sampah menonaktifkan. Akun nonaktif: tombol sampah menghapus.
-const dialogText = computed(() =>
-  userToDelete.value?.aktif === false
-    ? {
-        title: 'Hapus akun?',
-        message: 'Akun ini akan hilang dari daftar dan tidak bisa dikembalikan lewat website.',
-        confirmLabel: 'Hapus',
-        loadingLabel: 'Menghapus...',
-        doneTitle: 'Akun dihapus',
-        doneMessage: 'Akun sudah dihapus dan daftar diperbarui.',
-      }
-    : {
-        title: 'Nonaktifkan akun?',
-        message: pesanNonaktif(userToDelete.value?.role, penempatan.value),
-        confirmLabel: guruTerikat(userToDelete.value?.role, penempatan.value) ? 'Atur Penempatan' : 'Nonaktifkan',
-        loadingLabel: 'Memproses...',
-        doneTitle: 'Akun dinonaktifkan',
-        doneMessage: 'Akun sudah dinonaktifkan dan daftar diperbarui.',
-      }
-)
+const dialogText = computed(() => ({
+  variant: 'danger',
+  icon: 'trash',
+  title: 'Hapus akun?',
+  message: `Akun ${target.value?.name ?? ''} akan dihapus dari daftar, tidak bisa login lagi, dan tidak bisa dikembalikan lewat website. Untuk menghentikan akses sementara, ubah status akun lewat Edit Akun.`,
+  confirmLabel: 'Hapus',
+  loadingLabel: 'Menghapus...',
+  doneTitle: 'Akun dihapus',
+  doneMessage: 'Akun sudah dihapus dan daftar diperbarui.',
+}))
 
 useListState('akun-peran', ['/admin/akun-peran/'], {
   snapshot: () => ({ page: page.value, applied: { ...applied } }),
@@ -448,6 +430,9 @@ async function loadUsers() {
 
 async function loadCounts() {
   const targets = { semua: null, admin: 1, guru: 2, siswa: 3 }
+  const nonaktif = fetchAllPages('/api/users')
+    .then((rows) => rows.filter((u) => u.status === 'nonaktif').length)
+    .catch(() => null)
   await Promise.all(
     Object.entries(targets).map(async ([key, roleId]) => {
       try {
@@ -458,6 +443,7 @@ async function loadCounts() {
       }
     })
   )
+  counts.nonaktif = await nonaktif
   loadingCounts.value = false
 }
 
@@ -479,7 +465,14 @@ function applyDropdowns() {
 }
 
 function selectTab(key) {
-  draftRole.value = key === 'semua' ? '' : key
+  const dariNonaktif = activeTab.value === 'nonaktif'
+  if (key === 'nonaktif') {
+    draftRole.value = ''
+    draftStatus.value = 'nonaktif'
+  } else {
+    draftRole.value = key === 'semua' ? '' : key
+    if (dariNonaktif) draftStatus.value = ''
+  }
   applyFilters()
 }
 
@@ -489,43 +482,34 @@ function goTo(p) {
   loadUsers()
 }
 
-function closeDelete() {
-  userToDelete.value = null
-  deleteDone.value = false
+function closeDialog() {
+  if (working.value) return
+  target.value = null
+  actionDone.value = false
 }
 
-async function confirmDelete() {
-  const target = userToDelete.value
-  if (!target || deleting.value) return
-  // tunggu pengecekan penempatan selesai
-  if (target.aktif && ['guru', 'siswa'].includes(target.role) && penempatan.value === null) return
-  if (target.aktif && guruTerikat(target.role, penempatan.value)) {
-    userToDelete.value = null
-    router.push('/admin/lokasi-penempatan')
-    return
+function toastError(err) {
+  const status = err.response?.status
+  if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
+    toast.show(getErrorMessage(err), 'error')
   }
-  deleting.value = true
+}
+
+async function confirmAction() {
+  const row = target.value
+  if (!row || working.value) return
+  working.value = true
   try {
-    if (target.aktif) {
-      if (!(await nonaktifkanAkun(target.id, target.role, target.profilId))) {
-        toast.show('Akun nonaktif, tetapi penempatan PKL gagal dibatalkan. Batalkan di Lokasi & Penempatan.', 'error')
-      }
-    } else {
-      await api.delete(`/api/users/${target.id}`)
-      // Baris terakhir di halaman ini terhapus: mundur satu halaman
-      if (rows.value.length === 1 && page.value > 1) page.value -= 1
-    }
-    deleteDone.value = true
-    
+    await hapusAkun(row.id, row.role, row.profilId)
+    // Baris terakhir di halaman ini terhapus: mundur satu halaman
+    if (rows.value.length === 1 && page.value > 1) page.value -= 1
+    actionDone.value = true
     await Promise.all([loadUsers(), loadCounts()])
   } catch (err) {
-    const status = err.response?.status
-    if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
-      toast.show(getErrorMessage(err), 'error')
-    }
-    userToDelete.value = null
+    toastError(err)
+    target.value = null
   } finally {
-    deleting.value = false
+    working.value = false
   }
 }
 
