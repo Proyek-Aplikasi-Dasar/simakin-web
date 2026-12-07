@@ -5,8 +5,8 @@
       :title="pageTitle"
       :subtitle="
         isEdit
-          ? 'Ubah identitas, peran, hak akses, atau kata sandi pengguna.'
-          : 'Atur identitas, peran, dan hak akses pengguna baru.'
+          ? 'Ubah identitas, peran, status akun, atau kata sandi pengguna.'
+          : 'Atur identitas, peran, dan hak akses pengguna.'
       "
     >
       <router-link
@@ -38,18 +38,34 @@
               v-model="form.nip"
               label="NIP / NIS"
               placeholder="Masukkan NIP / NIS"
-              hint="Otomatis jadi username dan password awal."
+              :hint="nipHint"
               :error="errors.nip"
-              :disabled="isEdit"
+              :locked="nipLocked"
+              :locked-hint="nipLockedHint"
             />
             <FormField
-              v-if="isEdit"
               id="email"
               v-model="form.email"
               type="email"
               label="Email"
               placeholder="Masukkan email"
+              :hint="emailHint"
               :error="errors.email"
+              :locked="emailDisabled"
+              :locked-hint="emailHint"
+            />
+            <FormField
+              id="telp"
+              v-model="form.telp"
+              type="tel"
+              inputmode="tel"
+              label="Nomor Telepon"
+              placeholder="Masukkan nomor telepon"
+              :maxlength="20"
+              :hint="telpHint"
+              :error="errors.telp"
+              :locked="telpDisabled"
+              :locked-hint="telpHint"
             />
           </div>
           <RadioCardGroup
@@ -57,9 +73,9 @@
             v-model="form.role"
             label="Peran Pengguna"
             :options="roleOptions"
-            :hint="isEdit ? '' : 'Akun siswa dibuat lewat menu Siswa PKL.'"
             :error="errors.role"
-            :disabled="isEdit"
+            :locked="isEdit"
+            locked-hint="Peran tidak dapat diubah setelah akun dibuat."
           />
         </div>
         <template #footer>
@@ -71,6 +87,40 @@
           >
             <AppIcon name="save" class="h-4 w-4" />
             {{ saving ? 'Menyimpan...' : 'Simpan Akun' }}
+          </button>
+        </template>
+      </FormCard>
+
+      <FormCard
+        v-if="isEdit"
+        title="Status Akun"
+        description="Atur apakah pengguna ini bisa login ke SimakIn."
+      >
+        <SwitchRow
+          v-model="statusAktif"
+          label="Akun aktif"
+          :hint="statusHint"
+          :disabled="statusLocked || loading"
+        >
+          <template #badge>
+            <span
+              :class="['inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', statusBadge.box]"
+            >
+              <span :class="['h-1.5 w-1.5 rounded-full', statusBadge.dot]" />
+              {{ statusBadge.label }}
+            </span>
+          </template>
+        </SwitchRow>
+        <template #footer>
+          <router-link :to="backTo" class="px-3 text-sm font-semibold text-blue-600">Batal</router-link>
+          <button
+            type="button"
+            :disabled="!statusDirty || deactivating || loading"
+            class="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            @click="saveStatus"
+          >
+            <AppIcon name="save" class="h-4 w-4" />
+            Simpan Status
           </button>
         </template>
       </FormCard>
@@ -119,6 +169,24 @@
         </template>
       </FormCard>
     </form>
+
+    <ConfirmDialog
+      :show="deactivateOpen"
+      variant="warning"
+      icon="shield"
+      title="Nonaktifkan akun?"
+      :message="pesanNonaktif(form.role, penempatan)"
+      confirm-label="Nonaktifkan"
+      :loading-label="penempatan === null ? 'Memeriksa...' : 'Memproses...'"
+      done-title="Akun dinonaktifkan"
+      :done-message="deactivateMessage"
+      done-label="Kembali ke daftar"
+      :loading="deactivating || penempatan === null"
+      :done="deactivateDone"
+      @cancel="cancelDeactivate"
+      @close="closeDeactivate"
+      @confirm="confirmDeactivate"
+    />
   </div>
 </template>
 
@@ -134,7 +202,12 @@ import AppIcon from '../../components/AppIcon.vue'
 import api, { getErrorMessage } from '../../services/api'
 import { useToastStore } from '../../stores/toast'
 import { useMasterResource } from '../../composables/useMasterResource'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { ROLE_ID_BY_NAME, ROLE_MAP } from '../../constants/roles'
+import SwitchRow from '../../components/SwitchRow.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import { useAuthStore } from '../../stores/auth'
+import { AKUN_STATUS, fetchPenempatanBerjalan, pesanNonaktif, nonaktifkanAkun } from '../../utils/akun'
 
 const props = defineProps({
   id: { type: String, default: null },
@@ -142,6 +215,7 @@ const props = defineProps({
 
 const router = useRouter()
 const toast = useToastStore()
+const auth = useAuthStore()
 const isEdit = !!props.id
 const pageTitle = isEdit ? 'Edit Akun' : 'Tambah Akun'
 const backTo = '/admin/akun-peran'
@@ -150,6 +224,7 @@ const form = reactive({
   nama: '',
   nip: '',
   email: '',
+  telp: '',
   role: 'guru',
   password: '',
   passwordConfirmation: '',
@@ -158,27 +233,113 @@ const form = reactive({
 const roleOptions = computed(() => [
   { value: 'admin', label: 'Administrator' },
   { value: 'guru', label: 'Guru Pembimbing' },
-  { value: 'siswa', label: 'Siswa', disabled: !isEdit },
+  { value: 'siswa', label: 'Siswa' },
 ])
 
-const { saving, fieldErrors, save } = useMasterResource(isEdit ? '/api/users' : '/api/register', {
-  name: 'Akun',
-  reload: false,
+const userRes = useMasterResource(isEdit ? '/api/users' : '/api/register', { name: 'Akun', reload: false })
+const guruRes = useMasterResource('/api/guru', { name: 'Akun', reload: false })
+const siswaRes = useMasterResource('/api/siswa', { name: 'Akun', reload: false })
+const { save } = userRes
+const telpSaving = ref(false)
+const saving = computed(
+  () => userRes.saving.value || guruRes.saving.value || siswaRes.saving.value || telpSaving.value
+)
+const fieldErrors = computed(() => ({
+  ...guruRes.fieldErrors.value,
+  ...siswaRes.fieldErrors.value,
+  ...userRes.fieldErrors.value,
+}))
+
+const telpUrl = ref('')
+const telpAwal = ref('')
+const telpLoaded = ref(false)
+const telpFailed = ref(false)
+
+const profilUrl = ref('')
+const nipAwal = ref('')
+const nipEditable = computed(() => isEdit && !!profilUrl.value)
+const nipLocked = computed(() => isEdit && !nipEditable.value)
+const nipHint = computed(() =>
+  isEdit
+    ? 'Mengubah ini ikut mengganti username login. Kata sandi tidak ikut berubah.'
+    : 'Otomatis jadi username dan password awal.'
+)
+const nipLockedHint = computed(() => {
+  if (loading.value) return ''
+  return form.role === 'admin'
+    ? 'Akun admin tidak punya NIP/NIS, username tidak dapat diubah.'
+    : 'NIP/NIS belum bisa dimuat.'
+})
+
+const emailDisabled = computed(() => !isEdit && form.role === 'admin')
+const emailHint = computed(() =>
+  emailDisabled.value ? 'Email admin bisa diisi lewat Edit Akun setelah akun dibuat.' : ''
+)
+
+const telpEditable = computed(() => ['guru', 'siswa'].includes(form.role) && (!isEdit || telpLoaded.value))
+const telpDisabled = computed(() => !telpEditable.value)
+const telpHint = computed(() => {
+  if (form.role === 'admin') return 'Nomor telepon hanya tersedia untuk guru dan siswa.'
+  if (telpFailed.value) return 'Nomor telepon belum bisa dimuat.'
+  return ''
 })
 
 const loading = ref(false)
 const pwSaving = ref(false)
-const localErrors = reactive({ nama: '', nip: '' })
+const localErrors = reactive({ nama: '', nip: '', telp: '' })
 const pwErrors = reactive({ password: '', confirmation: '' })
+
+const statusAktif = ref(true)
+const statusAwal = ref(true)
+const deactivateOpen = ref(false)
+const deactivating = ref(false)
+const deactivateDone = ref(false)
+const profilId = ref(null)
+const penempatan = ref(null)
+const hasilNonaktif = ref(null)
+const deactivateMessage = computed(() =>
+  hasilNonaktif.value?.warning
+    ? `Akun sudah dinonaktifkan dan tidak bisa login. ${hasilNonaktif.value.warning}`
+    : 'Akun sudah dinonaktifkan dan tidak bisa login.'
+)
+async function openDeactivate() {
+  penempatan.value = null
+  hasilNonaktif.value = null
+  deactivateOpen.value = true
+  try {
+    penempatan.value = await fetchPenempatanBerjalan(form.role, profilId.value)
+  } catch {
+    penempatan.value = false
+  }
+}
+const isSelf = computed(() => String(auth.user?.id) === String(props.id))
+const statusLocked = computed(() => isSelf.value)
+const statusDirty = computed(() => statusAktif.value !== statusAwal.value)
+const statusBadge = computed(() => AKUN_STATUS[statusAktif.value ? 'Aktif' : 'Nonaktif'])
+const statusHint = computed(() => {
+  if (isSelf.value) return 'Anda tidak dapat menonaktifkan akun sendiri.'
+  return statusAktif.value
+    ? 'Pengguna bisa login dan memakai aplikasi.'
+    : 'Pengguna tidak bisa login ke SimakIn.'
+})
+const { markClean } = useUnsavedGuard(() => ({ ...form, statusDirty: statusDirty.value }), { save: persist })
 
 watch(() => form.nama, () => (localErrors.nama = ''))
 watch(() => form.nip, () => (localErrors.nip = ''))
+watch(() => form.telp, () => (localErrors.telp = ''))
 watch(() => form.password, () => (pwErrors.password = ''))
 watch(() => form.passwordConfirmation, () => (pwErrors.confirmation = ''))
 
 const errors = computed(() => ({
   nama: localErrors.nama || fieldErrors.value.name || '',
-  nip: localErrors.nip || fieldErrors.value.username || fieldErrors.value.password || '',
+  nip:
+    localErrors.nip ||
+    fieldErrors.value.nip ||
+    fieldErrors.value.nis ||
+    fieldErrors.value.username ||
+    fieldErrors.value.password ||
+    '',
+  telp: localErrors.telp || fieldErrors.value.telp || '',
   email: fieldErrors.value.email || '',
   role: fieldErrors.value.role_id || '',
 }))
@@ -192,26 +353,105 @@ async function loadUser() {
     form.nip = u.guru?.nip ?? u.siswa?.nis ?? u.username ?? ''
     form.email = u.email ?? ''
     form.role = ROLE_MAP[u.role_id] ?? 'guru'
+    statusAwal.value = u.status !== 'nonaktif'
+    statusAktif.value = statusAwal.value
+    nipAwal.value = form.nip
+    profilId.value = u.guru?.id ?? u.siswa?.id ?? null
+    if (form.role === 'guru' && u.guru?.id) {
+      profilUrl.value = `/api/guru/${u.guru.id}`
+      await loadTelp(profilUrl.value)
+    } else if (form.role === 'siswa' && u.siswa?.id) {
+      profilUrl.value = `/api/siswa/${u.siswa.id}`
+      await loadTelp(profilUrl.value)
+    }
   } catch (err) {
     toast.show(getErrorMessage(err, 'Gagal memuat data akun.'), 'error')
   } finally {
     loading.value = false
+    markClean()
+  }
+}
+
+async function loadTelp(url) {
+  try {
+    const { data } = await api.get(url, { skipErrorToast: true })
+    form.telp = data.data?.telp ?? ''
+    telpAwal.value = form.telp
+    telpUrl.value = url
+    telpLoaded.value = true
+  } catch {
+    telpFailed.value = true
   }
 }
 
 onMounted(() => {
   if (isEdit) loadUser()
+  else markClean()
 })
 
-async function submit() {
-  if (saving.value || loading.value) return
-  if (isEdit) return submitEdit()
+const TELP_PATTERN = /^[0-9+\-\s()]+$/ 
+
+function telpError(value) {
+  const v = value.trim()
+  if (!v) return ''
+  if (v.length > 20) return 'Nomor telepon maksimal 20 karakter.'
+  return TELP_PATTERN.test(v) ? '' : 'Format nomor telepon tidak valid.'
+}
+
+async function persist() {
+  if (saving.value || loading.value) return false
+  if (isEdit) {
+    if (!(await submitEdit())) return false
+    if (statusDirty.value && !(await applyStatus())) return false
+    return form.password || form.passwordConfirmation ? submitPassword() : true
+  }
 
   localErrors.nama = form.nama.trim() ? '' : 'Kolom ini wajib diisi'
   localErrors.nip = form.nip.trim() ? '' : 'Kolom ini wajib diisi'
-  if (localErrors.nama || localErrors.nip) return
-
+  localErrors.telp = ''
   const nip = form.nip.trim()
+  if (form.role === 'guru' || form.role === 'siswa') {
+    localErrors.telp = telpError(form.telp)
+    if (nip && nip.length < 8) {
+      localErrors.nip = `${form.role === 'siswa' ? 'NIS' : 'NIP'} minimal 8 karakter agar bisa jadi kata sandi awal.`
+    }
+  }
+  if (localErrors.nama || localErrors.nip || localErrors.telp) return false
+
+  if (form.role === 'guru') {
+    const okGuru = await guruRes.save({
+      mode: 'create',
+      row: null,
+      values: {
+        name: form.nama.trim(),
+        nip,
+        username: nip,
+        email: form.email.trim() || null,
+        telp: form.telp.trim() || null,
+        password: nip,
+        password_confirmation: nip,
+      },
+    })
+    return okGuru
+  }
+
+  if (form.role === 'siswa') {
+    const okSiswa = await siswaRes.save({
+      mode: 'create',
+      row: null,
+      values: {
+        name: form.nama.trim(),
+        nis: nip,
+        username: nip,
+        email: form.email.trim() || null,
+        telp: form.telp.trim() || null,
+        password: nip,
+        password_confirmation: nip,
+      },
+    })
+    return okSiswa
+  }
+
   const ok = await save({
     mode: 'create',
     row: null,
@@ -223,12 +463,20 @@ async function submit() {
       role_id: ROLE_ID_BY_NAME[form.role],
     },
   })
-  if (ok) router.push(backTo)
+  return ok
+}
+
+async function submit() {
+  if (!(await persist())) return
+  markClean()
+  router.push(backTo)
 }
 
 async function submitEdit() {
   localErrors.nama = form.nama.trim() ? '' : 'Kolom ini wajib diisi'
-  if (localErrors.nama) return
+  localErrors.telp = telpEditable.value ? telpError(form.telp) : ''
+  localErrors.nip = nipEditable.value && !form.nip.trim() ? 'Kolom ini wajib diisi' : ''
+  if (localErrors.nama || localErrors.telp || localErrors.nip) return false
 
   const ok = await save({
     mode: 'edit',
@@ -238,16 +486,42 @@ async function submitEdit() {
       email: form.email.trim() || null,
     },
   })
-  if (ok) router.push(backTo)
+  if (!ok) return false
+
+  const telp = form.telp.trim()
+  const nip = form.nip.trim()
+  const body = {}
+  if (telpEditable.value && telp !== telpAwal.value) body.telp = telp || null
+  if (nipEditable.value && nip !== nipAwal.value) body[form.role === 'guru' ? 'nip' : 'nis'] = nip
+  if (Object.keys(body).length) {
+    telpSaving.value = true
+    try {
+      await api.put(profilUrl.value, body)
+    } catch (err) {
+      const status = err.response?.status
+      if (status === 422) {
+        const e = err.response.data?.errors ?? {}
+        localErrors.nip = e.nip?.[0] ?? e.nis?.[0] ?? e.username?.[0] ?? ''
+        localErrors.telp = e.telp?.[0] ?? ''
+        toast.show('Akun tersimpan, tetapi NIP/NIS atau nomor telepon gagal disimpan.', 'error')
+      } else if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
+        toast.show(getErrorMessage(err), 'error')
+      }
+      return false
+    } finally {
+      telpSaving.value = false
+    }
+  }
+  return true
 }
 
 async function submitPassword() {
-  if (pwSaving.value) return
+  if (pwSaving.value) return false
 
   pwErrors.password = form.password.length >= 8 ? '' : 'Kata sandi minimal 8 karakter.'
   pwErrors.confirmation =
     form.password === form.passwordConfirmation ? '' : 'Konfirmasi kata sandi tidak cocok.'
-  if (pwErrors.password || pwErrors.confirmation) return
+  if (pwErrors.password || pwErrors.confirmation) return false
 
   pwSaving.value = true
   try {
@@ -258,6 +532,7 @@ async function submitPassword() {
     toast.show(data.message || 'Kata sandi berhasil direset.')
     form.password = ''
     form.passwordConfirmation = ''
+    return true
   } catch (err) {
     const status = err.response?.status
     if (status === 422) {
@@ -269,5 +544,77 @@ async function submitPassword() {
   } finally {
     pwSaving.value = false
   }
+  return false
+}
+
+async function confirmDeactivate() {
+  if (deactivating.value) return
+  if (['guru', 'siswa'].includes(form.role) && penempatan.value === null) return
+  deactivating.value = true
+  try {
+    hasilNonaktif.value = await nonaktifkanAkun(props.id)
+    statusAwal.value = false
+    deactivateDone.value = true
+  } catch (err) {
+    const status = err.response?.status
+    if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
+      toast.show(getErrorMessage(err), 'error')
+    }
+    cancelDeactivate()
+  } finally {
+    deactivating.value = false
+  }
+}
+
+async function applyStatus() {
+  if (!statusAktif.value) {
+    openDeactivate()
+    return false
+  }
+  try {
+    await api.put(`/api/users/${props.id}`, { status: 'aktif' })
+    statusAwal.value = statusAktif.value
+    return true
+  } catch (err) {
+    const status = err.response?.status
+    if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
+      toast.show(getErrorMessage(err), 'error')
+    }
+    return false
+  }
+}
+
+async function saveStatus() {
+  if (!statusAktif.value) {
+    openDeactivate()
+    return
+  }
+  if (deactivating.value) return
+  deactivating.value = true
+  try {
+    await api.put(`/api/users/${props.id}`, { status: 'aktif' })
+    statusAwal.value = true
+    toast.show('Akun berhasil diaktifkan.')
+  } catch (err) {
+    const status = err.response?.status
+    if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
+      toast.show(getErrorMessage(err), 'error')
+    }
+    statusAktif.value = statusAwal.value
+  } finally {
+    deactivating.value = false
+  }
+}
+
+function cancelDeactivate() {
+  deactivateOpen.value = false
+  statusAktif.value = statusAwal.value
+}
+
+function closeDeactivate() {
+  deactivateOpen.value = false
+  deactivateDone.value = false
+  markClean()
+  router.push(backTo)
 }
 </script>

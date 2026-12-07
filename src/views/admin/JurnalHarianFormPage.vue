@@ -22,29 +22,34 @@
               <div>
                 <label class="mb-1.5 block text-xs font-semibold leading-4 text-slate-900">Siswa</label>
                 <input v-if="isEdit" :value="siswaLabel" disabled :class="[inputCls, 'bg-slate-50']" />
-                <select v-else v-model="form.siswa_id" :class="inputCls">
-                  <option value="">Pilih siswa</option>
-                  <option v-for="s in siswaOptions" :key="s.id" :value="String(s.id)">{{ s.nama }} · {{ s.nis }}</option>
-                </select>
+                <SelectDropdown
+                  v-else
+                  v-model="form.siswa_id"
+                  size="lg"
+                  searchable
+                  placeholder="Pilih siswa"
+                  :error="!!errors.siswa_id"
+                  :options="[{ value: '', label: 'Pilih siswa' }, ...siswaOptions.map((s) => ({ value: String(s.id), label: `${s.nama} · ${s.nis}` }))]"
+                />
                 <p v-if="errors.siswa_id" class="mt-1 text-xs text-red-600">{{ errors.siswa_id }}</p>
               </div>
 
               <div>
                 <label class="mb-1.5 block text-xs font-semibold leading-4 text-slate-900">Tanggal</label>
-                <input v-model="form.tanggal" type="date" :disabled="isEdit" :class="[inputCls, isEdit ? 'bg-slate-50' : '']" />
+                <DatePicker v-model="form.tanggal" size="lg" :disabled="isEdit" />
                 <p v-if="errors.tanggal" class="mt-1 text-xs text-red-600">{{ errors.tanggal }}</p>
               </div>
             </div>
 
             <div>
               <label class="mb-1.5 block text-xs font-semibold leading-4 text-slate-900">Kompetensi</label>
-              <div class="relative">
-                <select v-model="form.kompetensi_id" :class="[inputCls, 'appearance-none pr-10']">
-                  <option value="">Pilih kompetensi</option>
-                  <option v-for="k in kompetensiOptions" :key="k.id" :value="String(k.id)">{{ k.nama }}</option>
-                </select>
-                <AppIcon name="chevron-down" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              </div>
+              <SelectDropdown
+                v-model="form.kompetensi_id"
+                size="lg"
+                placeholder="Pilih kompetensi"
+                :error="!!errors.kompetensi_id"
+                :options="[{ value: '', label: 'Pilih kompetensi' }, ...kompetensiOptions.map((k) => ({ value: String(k.id), label: k.nama }))]"
+              />
               <p v-if="errors.kompetensi_id" class="mt-1 text-xs text-red-600">{{ errors.kompetensi_id }}</p>
             </div>
 
@@ -94,17 +99,22 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { toIso } from '../../utils/siswa'
+import { useToastStore } from '../../stores/toast'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
 import InfoItem from '../../components/InfoItem.vue'
 import InfoAlert from '../../components/InfoAlert.vue'
 import AppIcon from '../../components/AppIcon.vue'
+import DatePicker from '../../components/DatePicker.vue'
+import SelectDropdown from '../../components/SelectDropdown.vue'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 
 const props = defineProps({ id: { type: [String, Number], default: null } })
 const route = useRoute()
+const toast = useToastStore()
 
 const inputCls =
   'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-blue-200'
@@ -130,12 +140,12 @@ async function submit() {
   if (!isEdit.value && !form.siswa_id) errors.siswa_id = 'Siswa wajib dipilih.'
   if (!form.tanggal) errors.tanggal = 'Tanggal wajib diisi.'
   if (!form.kompetensi_id) errors.kompetensi_id = 'Kompetensi wajib dipilih.'
-  if (Object.keys(errors).length) return
+  if (Object.keys(errors).length) return false
 
-  saving.value = true
-  try {
-  } finally {
-    saving.value = false
-  }
+  toast.warning('Simpan jurnal belum tersedia: endpoint jurnal belum ada di backend.')
+  return false
 }
+
+const { markClean } = useUnsavedGuard(() => ({ ...form }), { save: submit })
+onMounted(markClean)
 </script>

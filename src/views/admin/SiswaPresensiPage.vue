@@ -1,5 +1,5 @@
 <template>
-  <div class="p-8">
+  <div class="p-4 sm:p-8">
     <PageHeader
       :breadcrumb="[{ label: 'Siswa PKL', to: backTo }, { label: 'Riwayat Presensi' }]"
       title="Riwayat Presensi Siswa"
@@ -14,37 +14,27 @@
       </router-link>
       <button
         type="button"
-        :disabled="!rows.length"
+        :disabled="!rows.length || exporting"
         class="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-        @click="exportCsv"
+        @click="exportExcel"
       >
         <AppIcon name="download" class="h-4 w-4" />
-        Export
+        {{ exporting ? 'Mengekspor…' : 'Export Excel' }}
       </button>
     </PageHeader>
 
     <div class="flex flex-col gap-6">
-      <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
-        <div class="h-[70px] bg-blue-600"></div>
-        <div class="flex items-end justify-between gap-4 px-6 pb-5">
-          <div class="flex items-end gap-5">
-            <span class="-mt-9 flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-4 border-white bg-blue-100 text-blue-600">
-              <AppIcon name="user" class="h-9 w-9" />
-            </span>
-            <div class="pb-1">
-              <h2 class="text-xl font-bold leading-7 tracking-[-0.02em] text-slate-900">{{ siswa?.user?.name ?? '…' }}</h2>
-              <p class="text-sm leading-5 text-slate-600">{{ subline }}</p>
-            </div>
-          </div>
+      <ProfileSummary :name="siswa?.user?.name" :subline="subline">
+        <template #badge>
           <span
             v-if="rekap.persen != null"
-            class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-[3px] text-xs font-semibold leading-4 text-emerald-700"
+            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-[3px] text-xs font-semibold leading-4 text-emerald-700"
           >
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-700" />
             Kehadiran {{ rekap.persen }}%
           </span>
-        </div>
-      </section>
+        </template>
+      </ProfileSummary>
 
       <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white">
         <CardHeader
@@ -52,7 +42,7 @@
           :description="`Periode ${formatDate(applied.from, true)} – ${formatDate(applied.to, true)} · ${rekap.efektif} hari efektif.`"
         />
 
-        <div class="flex gap-6 overflow-x-auto border-b border-slate-200 px-6">
+        <div class="flex gap-6 overflow-x-auto border-b border-slate-200 px-4 sm:px-6">
           <button
             v-for="t in tabs"
             :key="t.key"
@@ -75,17 +65,31 @@
           </button>
         </div>
 
-        <form class="flex flex-wrap items-center justify-between gap-3 px-6 py-4" @submit.prevent="applyRange">
-          <div class="flex items-center gap-2">
-            <label class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600 focus-within:ring-2 focus-within:ring-blue-200">
+        <form class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6" @submit.prevent="applyRange">
+          <div class="relative" @keydown.esc="showRange = false">
+            <button
+              type="button"
+              class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600 hover:bg-slate-50"
+              :aria-expanded="showRange"
+              @click="showRange = !showRange"
+            >
               <AppIcon name="calendar" class="h-4 w-4 text-slate-400" />
-              <input v-model="range.from" type="date" :max="range.to" class="bg-transparent outline-none" />
-            </label>
-            <span class="text-xs text-slate-500">s/d</span>
-            <label class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600 focus-within:ring-2 focus-within:ring-blue-200">
-              <AppIcon name="calendar" class="h-4 w-4 text-slate-400" />
-              <input v-model="range.to" type="date" :min="range.from" class="bg-transparent outline-none" />
-            </label>
+              {{ rangeLabel }}
+              <svg class="h-4 w-4 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 8l5 5 5-5" />
+              </svg>
+            </button>
+            <div v-if="showRange" class="absolute left-0 top-12 z-20 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg sm:flex-row sm:items-center">
+              <label class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600 focus-within:ring-2 focus-within:ring-blue-200">
+                <AppIcon name="calendar" class="h-4 w-4 text-slate-400" />
+                <DatePicker v-model="range.from" :max="range.to" bare />
+              </label>
+              <span class="text-xs text-slate-500">s/d</span>
+              <label class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-600 focus-within:ring-2 focus-within:ring-blue-200">
+                <AppIcon name="calendar" class="h-4 w-4 text-slate-400" />
+                <DatePicker v-model="range.to" :min="range.from" bare />
+              </label>
+            </div>
           </div>
           <button
             type="submit"
@@ -96,17 +100,19 @@
           </button>
         </form>
 
-        <div class="flex items-center gap-4 border-t border-slate-100 bg-slate-100 px-6 py-2.5">
+        <div class="overflow-x-auto">
+        <div class="min-w-[820px]">
+        <div class="flex items-center gap-4 border-t border-slate-100 bg-slate-100 px-4 py-2.5 sm:px-6">
           <span
             v-for="col in columns"
             :key="col.label"
-            :class="[col.width, col.align, 'text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500']"
+            :class="[col.width, col.align, 'shrink-0 text-[10px] font-semibold uppercase leading-4 tracking-[0.6px] text-slate-500', col.width === 'flex-1' && '!shrink']"
           >
             {{ col.label }}
           </span>
         </div>
 
-        <p v-if="loading" class="px-6 py-12 text-center text-sm text-slate-400">Memuat riwayat presensi…</p>
+        <SkeletonRows v-if="loading" :rows="7" :cols="4" :avatar="false" />
         <div v-else-if="error" class="flex flex-col items-center gap-3 px-6 py-12 text-center">
           <p class="text-sm text-red-600">{{ error }}</p>
           <button type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold hover:bg-slate-50" @click="loadRows">
@@ -118,10 +124,11 @@
         </p>
 
         <div v-else class="divide-y divide-slate-100">
-          <div v-for="r in pageRows" :key="r.id" class="flex items-center gap-4 px-6 py-3.5">
+          <div v-for="r in pageRows" :key="r.id" class="flex items-center gap-4 px-4 py-3.5 sm:px-6">
             <span class="w-[130px] text-xs leading-[18px] text-slate-900">{{ formatDate(r.tanggal, true) }}</span>
             <span class="w-[90px] text-xs leading-[18px] text-slate-600">{{ hariName(r.tanggal) }}</span>
             <span class="w-[110px] text-xs leading-[18px] text-slate-600">{{ jamOnly(r.jam_masuk) }}</span>
+            <span class="w-[110px] text-xs leading-[18px] text-slate-600">{{ jamShift(r) }}</span>
             <div class="w-[110px]">
               <span
                 :class="['inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold leading-4', ABSEN_STATUS[r.status]?.box]"
@@ -147,53 +154,16 @@
             </div>
           </div>
         </div>
-
-        <div class="flex items-center justify-between gap-4 border-t border-slate-100 px-6 py-4 text-xs text-slate-600">
-          <span>
-            <template v-if="filtered.length">Menampilkan {{ from }}–{{ to }} dari {{ filtered.length }} hari</template>
-            <template v-else>Tidak ada data</template>
-          </span>
-          <div v-if="lastPage > 1" class="flex items-center gap-1.5">
-            <button
-              type="button"
-              :disabled="page <= 1"
-              aria-label="Halaman sebelumnya"
-              class="flex h-8 w-8 items-center justify-center rounded-[10px] border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-              @click="goTo(page - 1)"
-            >
-              <AppIcon name="arrow-left" class="h-4 w-4" />
-            </button>
-            <template v-for="(p, i) in pageItems" :key="`${p}-${i}`">
-              <span v-if="p === '…'" class="flex h-8 w-8 items-center justify-center text-xs font-semibold text-slate-500">…</span>
-              <button
-                v-else
-                type="button"
-                :class="[
-                  'flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold',
-                  p === page ? 'bg-blue-600 text-white' : 'border border-slate-100 bg-white text-slate-600 hover:bg-slate-50',
-                ]"
-                @click="goTo(p)"
-              >
-                {{ p }}
-              </button>
-            </template>
-            <button
-              type="button"
-              :disabled="page >= lastPage"
-              aria-label="Halaman berikutnya"
-              class="flex h-8 w-8 items-center justify-center rounded-[10px] border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-              @click="goTo(page + 1)"
-            >
-              <AppIcon name="arrow-right" class="h-4 w-4" />
-            </button>
-          </div>
         </div>
+        </div>
+
+        <DataPagination v-model:page="page" :last-page="lastPage" :total="filtered.length" :from="from" :to="to" item-label="hari" empty-label="data" />
       </section>
     </div>
 
     <div
       v-if="detail"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
       @click.self="detail = null"
     >
       <div class="max-h-[90vh] w-full max-w-[420px] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" role="dialog" aria-modal="true">
@@ -271,12 +241,18 @@ import {
   formatDate,
   hariName,
   jamOnly,
+  parseDate,
   toIso,
   ABSEN_STATUS,
 } from '../../utils/siswa'
+import { fotoUrl } from '../../utils/presensi'
 import PageHeader from '../../components/PageHeader.vue'
 import CardHeader from '../../components/CardHeader.vue'
+import ProfileSummary from '../../components/ProfileSummary.vue'
 import AppIcon from '../../components/AppIcon.vue'
+import SkeletonRows from '../../components/SkeletonRows.vue'
+import DatePicker from '../../components/DatePicker.vue'
+import DataPagination from '../../components/DataPagination.vue'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -298,6 +274,7 @@ const columns = [
   { label: 'Tanggal', width: 'w-[130px]', align: '' },
   { label: 'Hari', width: 'w-[90px]', align: '' },
   { label: 'Waktu Kirim', width: 'w-[110px]', align: '' },
+  { label: 'Jam Shift', width: 'w-[110px]', align: '' },
   { label: 'Status', width: 'w-[110px]', align: '' },
   { label: 'Keterangan', width: 'flex-1', align: '' },
   { label: 'Aksi', width: 'w-[60px]', align: 'text-right' },
@@ -330,33 +307,9 @@ const pageRows = computed(() => filtered.value.slice((page.value - 1) * PAGE_SIZ
 const from = computed(() => (filtered.value.length ? (page.value - 1) * PAGE_SIZE + 1 : 0))
 const to = computed(() => Math.min(page.value * PAGE_SIZE, filtered.value.length))
 
-const pageItems = computed(() => {
-  const last = lastPage.value
-  const cur = page.value
-  const set = new Set([1, last, cur - 1, cur, cur + 1])
-  if (cur <= 2) set.add(3)
-  const sorted = [...set].filter((n) => n >= 1 && n <= last).sort((a, b) => a - b)
-  const items = []
-  sorted.forEach((n, i) => {
-    if (i > 0 && n - sorted[i - 1] > 1) items.push('…')
-    items.push(n)
-  })
-  return items
-})
-
 function selectTab(key) {
   activeTab.value = key
   page.value = 1
-}
-
-function goTo(p) {
-  if (p < 1 || p > lastPage.value || p === page.value) return
-  page.value = p
-}
-
-function fotoUrl(path) {
-  if (!path) return ''
-  return /^https?:\/\//.test(path) ? path : `${api.defaults.baseURL}${path}`
 }
 
 async function loadSiswa() {
@@ -397,27 +350,47 @@ function applyRange() {
   }
   applied.from = range.from
   applied.to = range.to
+  showRange.value = false
   loadRows()
 }
 
-function exportCsv() {
-  const lines = [
-    ['Tanggal', 'Hari', 'Waktu Kirim', 'Status', 'Keterangan'],
-    ...rows.value.map((r) => [
-      r.tanggal,
-      hariName(r.tanggal),
-      jamOnly(r.jam_masuk),
-      ABSEN_STATUS[r.status]?.label ?? r.status,
-      r.keterangan ?? '',
-    ]),
-  ]
-  const csv = '\ufeff' + lines.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `presensi-${siswa.value?.nis ?? props.id}-${applied.from}_${applied.to}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+const showRange = ref(false)
+const exporting = ref(false)
+
+const rangeLabel = computed(() => {
+  const a = parseDate(applied.from)
+  const b = parseDate(applied.to)
+  if (!a || !b) return 'Pilih periode'
+  const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()
+  return sameMonth
+    ? `${String(a.getDate()).padStart(2, '0')} – ${formatDate(applied.to, true)}`
+    : `${formatDate(applied.from, true)} – ${formatDate(applied.to, true)}`
+})
+
+function jamShift(r) {
+  if (!r.jam_shift_mulai && !r.jam_shift_selesai) return '—'
+  return `${jamOnly(r.jam_shift_mulai)}–${jamOnly(r.jam_shift_selesai)}`
+}
+
+async function exportExcel() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const res = await api.get('/api/absensi/export', {
+      params: { siswa_id: props.id, tanggal_mulai: applied.from, tanggal_selesai: applied.to },
+      responseType: 'blob',
+    })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `presensi-${siswa.value?.nis ?? props.id}-${applied.from}_${applied.to}.xlsx`
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch {
+    toast.show('Gagal mengekspor presensi.', 'error')
+  } finally {
+    exporting.value = false
+  }
 }
 
 onMounted(() => {

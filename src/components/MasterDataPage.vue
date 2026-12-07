@@ -77,15 +77,13 @@
       </div>
     </BaseModal>
 
-    <BaseModal :show="!!rowToDelete" title="Konfirmasi Hapus" @close="rowToDelete = null">
-      <p class="text-sm text-gray-600">{{ deleteMessage }}</p>
-      <div class="flex justify-end gap-2 mt-4">
-        <button class="px-4 py-2 border rounded-lg text-sm" @click="rowToDelete = null">Batal</button>
-        <button class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-semibold" @click="confirmDelete">
-          Hapus
-        </button>
-      </div>
-    </BaseModal>
+    <ConfirmDialog
+      :show="!!rowToDelete"
+      :title="`Hapus ${title.toLowerCase()}?`"
+      :message="deleteMessage"
+      @cancel="rowToDelete = null"
+      @confirm="confirmDelete"
+    />
 
     <BaseModal :show="showUpload" title="Upload Excel" @close="closeUpload">
       <FileUpload @file-selected="onFileSelected" />
@@ -107,9 +105,9 @@
 import { ref, reactive } from 'vue'
 import BaseTable from './BaseTable.vue'
 import BaseModal from './BaseModal.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import BaseFormField from './BaseFormField.vue'
 import FileUpload from './FileUpload.vue'
-import { useToastStore } from '../stores/toast'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -126,8 +124,6 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['save', 'delete', 'bulk-upload', 'clear-errors'])
-
-const toast = useToastStore()
 
 const showForm = ref(false)
 const editingRow = ref(null)
@@ -176,12 +172,7 @@ const showUpload = ref(false)
 const selectedFile = ref(null)
 
 function onFileSelected(file) {
-  if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
-    selectedFile.value = null
-    toast.show('Format file harus .xlsx, .xls, atau .csv', 'error')
-    return
-  }
-  selectedFile.value = file
+  selectedFile.value = file ?? null
 }
 function closeUpload() {
   showUpload.value = false

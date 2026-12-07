@@ -11,11 +11,6 @@ function unlockScroll() {
   if (lockCount > 0 && --lockCount === 0) document.body.style.overflow = ''
 }
 
-// show       : getter boolean, contoh () => props.show
-// panel      : ref ke elemen dialog
-// onClose    : dipanggil saat Escape / klik backdrop
-// persistent : getter boolean, true = Escape & backdrop tidak menutup
-// initialFocus : selector elemen yang difokuskan pertama kali
 export function useDialog(show, panel, { onClose, persistent = () => false, initialFocus = '' } = {}) {
   let lastFocused = null
   let locked = false

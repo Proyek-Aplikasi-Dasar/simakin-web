@@ -18,17 +18,17 @@
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
       <div class="flex flex-col gap-6">
         <FormCard title="Unduh Template" description="Isi template ini lalu import di bawah.">
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="grid grid-cols-3 gap-2 sm:gap-4">
             <div
               v-for="t in templates"
               :key="t.label"
-              class="flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-100 p-4"
+              class="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-100 bg-slate-100 p-2.5 sm:gap-3 sm:p-4"
             >
               <span :class="['flex h-10 w-10 items-center justify-center rounded-lg', tones[t.tone]]">
                 <AppIcon :name="t.icon" class="h-5 w-5" />
               </span>
-              <div>
-                <p class="text-xs font-semibold leading-4 text-slate-900">Template {{ t.label }}</p>
+              <div class="min-w-0 flex-1">
+                <p class="break-words text-xs font-semibold leading-4 text-slate-900">Template {{ t.label }}</p>
                 <p class="text-[11px] leading-[14px] text-slate-500">.xlsx</p>
               </div>
               <button
@@ -36,7 +36,7 @@
                 :disabled="!t.type || downloading === t.type"
                 :title="t.type ? undefined : 'Template belum tersedia di BE'"
                 :class="[
-                  'flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white py-2 text-xs font-semibold',
+                  'flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white py-2 text-[11px] font-semibold sm:gap-2 sm:text-xs',
                   t.type ? 'hover:bg-slate-50 disabled:opacity-60' : 'cursor-not-allowed opacity-60',
                 ]"
                 @click="getTemplate(t.type)"
@@ -77,7 +77,7 @@
             <p class="mr-auto text-[11px] text-slate-500">Format file: .xlsx, baris pertama berisi nama kolom.</p>
             <button
               type="button"
-              :disabled="!jenis || !file || importing"
+              :disabled="importing"
               class="flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               @click="startImport"
             >
@@ -105,10 +105,14 @@
             </div>
             <button
               type="button"
-              disabled
+              :disabled="!e.endpoint || exportingKey === e.endpoint"
               :aria-label="`Unduh ${e.label}`"
-              title="Menunggu endpoint BE"
-              class="flex h-10 w-10 shrink-0 cursor-not-allowed items-center justify-center rounded-xl border border-slate-200 opacity-60"
+              :title="e.endpoint ? `Unduh ${e.label}` : 'Menunggu endpoint BE'"
+              :class="[
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200',
+                e.endpoint ? 'hover:bg-slate-50 disabled:opacity-60' : 'cursor-not-allowed opacity-60',
+              ]"
+              @click="getExport(e)"
             >
               <AppIcon name="download" class="h-5 w-5" />
             </button>
@@ -129,10 +133,14 @@
             </div>
             <button
               type="button"
-              disabled
+              :disabled="!e.endpoint || exportingKey === e.endpoint"
               :aria-label="`Unduh ${e.label}`"
-              title="Menunggu endpoint BE"
-              class="flex h-10 w-10 shrink-0 cursor-not-allowed items-center justify-center rounded-xl border border-slate-200 opacity-60"
+              :title="e.endpoint ? `Unduh ${e.label}` : 'Menunggu endpoint BE'"
+              :class="[
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200',
+                e.endpoint ? 'hover:bg-slate-50 disabled:opacity-60' : 'cursor-not-allowed opacity-60',
+              ]"
+              @click="getExport(e)"
             >
               <AppIcon name="download" class="h-5 w-5" />
             </button>
@@ -152,7 +160,7 @@ import FormField from '../../components/FormField.vue'
 import FileDropzone from '../../components/FileDropzone.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import { useToastStore } from '../../stores/toast'
-import { downloadTemplate, templateErrorMessage, uploadExcel, uploadErrorMessage } from '../../utils/bulk'
+import { downloadTemplate, downloadExport, templateErrorMessage, uploadExcel, uploadErrorMessage } from '../../utils/bulk'
 
 const router = useRouter()
 const toast = useToastStore()
@@ -163,19 +171,31 @@ const importing = ref(false)
 const result = ref(null)
 const dropKey = ref(0)
 const downloading = ref('')
+const exportingKey = ref('')
 
 const importEndpoints = {
   Siswa: '/api/siswa/bulk-upload',
   Guru: '/api/guru/bulk-upload',
   Perusahaan: '/api/perusahaan/bulk-upload',
+  'Program Studi': '/api/jurusan/bulk-upload',
   Kompetensi: '/api/kompetensi/bulk-upload',
+  'Gelombang PKL': '/api/gelombang/bulk-upload',
+  Akun: '/api/users/bulk-upload',
 }
 const importOptions = computed(() =>
   Object.keys(importEndpoints).map((label) => ({ value: label, label }))
 )
 
 async function startImport() {
-  if (!jenis.value || !file.value || importing.value) return
+  if (importing.value) return
+  if (!jenis.value) {
+    toast.show('Pilih jenis data terlebih dahulu.', 'error')
+    return
+  }
+  if (!file.value) {
+    toast.show('Pilih file .xlsx terlebih dahulu.', 'error')
+    return
+  }
   importing.value = true
   result.value = null
   try {
@@ -204,6 +224,18 @@ async function getTemplate(type) {
   }
 }
 
+async function getExport(item) {
+  if (!item.endpoint || exportingKey.value) return
+  exportingKey.value = item.endpoint
+  try {
+    await downloadExport(item.endpoint, item.file)
+  } catch (err) {
+    toast.show(await templateErrorMessage(err), 'error')
+  } finally {
+    exportingKey.value = ''
+  }
+}
+
 const tones = {
   blue: 'bg-blue-50 text-blue-600',
   green: 'bg-emerald-50 text-emerald-700',
@@ -214,25 +246,26 @@ const templates = [
   { label: 'Siswa', type: 'siswa', icon: 'users', tone: 'blue' },
   { label: 'Guru', type: 'guru', icon: 'user-check', tone: 'blue' },
   { label: 'Perusahaan', type: 'perusahaan', icon: 'building', tone: 'amber' },
-  { label: 'Program Studi', type: '', icon: 'cap', tone: 'blue' },
+  { label: 'Program Studi', type: 'jurusan', icon: 'cap', tone: 'blue' },
   { label: 'Kompetensi', type: 'kompetensi', icon: 'clipboard-list', tone: 'blue' },
-  { label: 'Gelombang PKL', type: '', icon: 'calendar-check', tone: 'green' },
+  { label: 'Akun', type: 'akun', icon: 'shield', tone: 'blue' },
+  { label: 'Gelombang PKL', type: 'gelombang', icon: 'calendar-check', tone: 'green' },
 ]
 
 const exportData = [
-  { label: 'Data Siswa PKL', icon: 'users', tone: 'blue' },
-  { label: 'Data Guru Pembimbing', icon: 'user-check', tone: 'blue' },
-  { label: 'Data Perusahaan Mitra', icon: 'building', tone: 'amber' },
-  { label: 'Program Studi', icon: 'cap', tone: 'blue' },
-  { label: 'Kompetensi (KI/KD)', icon: 'clipboard-list', tone: 'blue' },
-  { label: 'Gelombang PKL', icon: 'calendar-check', tone: 'green' },
-  { label: 'Soft Skill', icon: 'award', tone: 'amber' },
-  { label: 'Lokasi & Penempatan', icon: 'pin', tone: 'blue', hint: 'Penempatan siswa per perusahaan' },
+  { label: 'Data Siswa PKL', icon: 'users', tone: 'blue', endpoint: '/api/siswa/export', file: 'siswa' },
+  { label: 'Data Guru Pembimbing', icon: 'user-check', tone: 'blue', endpoint: '/api/guru/export', file: 'guru' },
+  { label: 'Data Perusahaan Mitra', icon: 'building', tone: 'amber', endpoint: '/api/perusahaan/export', file: 'perusahaan' },
+  { label: 'Program Studi', icon: 'cap', tone: 'blue', endpoint: '/api/jurusan/export', file: 'jurusan' },
+  { label: 'Kompetensi (KI/KD)', icon: 'clipboard-list', tone: 'blue', endpoint: '/api/kompetensi/export', file: 'kompetensi' },
+  { label: 'Gelombang PKL', icon: 'calendar-check', tone: 'green', endpoint: '/api/gelombang/export', file: 'gelombang' },
+  { label: 'Soft Skill', icon: 'award', tone: 'amber', endpoint: '/api/sikap/export', file: 'sikap' },
+  { label: 'Lokasi & Penempatan', icon: 'pin', tone: 'blue', hint: 'Penempatan siswa per perusahaan', endpoint: '/api/lokasi-pkl/export', file: 'lokasi-penempatan' },
 ]
 
 const exportReports = [
-  { label: 'Pengajuan PKL', icon: 'clipboard-list', tone: 'blue', hint: 'Semua status pengajuan' },
-  { label: 'Presensi Siswa', icon: 'clipboard-check', tone: 'blue' },
+  { label: 'Pengajuan PKL', icon: 'clipboard-list', tone: 'blue', hint: 'Semua status pengajuan', endpoint: '/api/pengajuan-pkl/export', file: 'pengajuan-pkl' },
+  { label: 'Presensi Siswa', icon: 'clipboard-check', tone: 'blue', endpoint: '/api/absensi/export', file: 'presensi-siswa' },
   { label: 'Jurnal Harian', icon: 'file', tone: 'blue' },
   { label: 'Rekap Presensi & Jurnal', icon: 'chart', tone: 'blue' },
 ]

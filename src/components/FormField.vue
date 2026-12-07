@@ -4,21 +4,34 @@
       {{ label }}<span v-if="required" class="text-red-600" aria-hidden="true"> *</span>
     </label>
 
-    <div class="relative">
-      <select
+    <div class="relative" :title="locked && lockedHint ? lockedHint : undefined">
+      <SelectDropdown
         v-if="options"
         :id="fieldId"
-        v-bind="a11y"
-        :name="name"
-        :value="modelValue"
+        :model-value="modelValue"
+        :options="options"
+        :placeholder="placeholder || 'Pilih'"
         :disabled="disabled"
-        :class="[base, 'h-10', borderClass]"
-        @change="$emit('update:modelValue', $event.target.value)"
+        :error="!!error"
+        :searchable="searchable"
+        @update:model-value="$emit('update:modelValue', $event)"
         @blur="$emit('blur')"
-      >
-        <option value="" disabled>{{ placeholder || 'Pilih' }}</option>
-        <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
-      </select>
+      />
+
+      <DatePicker
+        v-else-if="type === 'date' || type === 'month'"
+        :id="fieldId"
+        :model-value="String(modelValue ?? '')"
+        :mode="type"
+        :min="min != null ? String(min) : undefined"
+        :max="max != null ? String(max) : undefined"
+        :placeholder="placeholder"
+        :disabled="disabled || readonly"
+        :error="!!error"
+        :clearable="!required"
+        @update:model-value="$emit('update:modelValue', $event)"
+        @blur="$emit('blur')"
+      />
 
       <textarea
         v-else-if="textarea"
@@ -29,7 +42,7 @@
         :rows="rows"
         :placeholder="placeholder"
         :disabled="disabled"
-        :readonly="readonly"
+        :readonly="readonly || locked"
         :maxlength="maxlength"
         :class="[base, 'py-2.5', borderClass]"
         @input="$emit('update:modelValue', $event.target.value)"
@@ -45,7 +58,7 @@
         :type="type"
         :placeholder="placeholder"
         :disabled="disabled"
-        :readonly="readonly"
+        :readonly="readonly || locked"
         :autocomplete="autocomplete"
         :inputmode="inputmode"
         :maxlength="maxlength"
@@ -69,6 +82,8 @@
 
 <script setup>
 import { computed, useId } from 'vue'
+import SelectDropdown from './SelectDropdown.vue'
+import DatePicker from './DatePicker.vue'
 
 const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
@@ -81,10 +96,13 @@ const props = defineProps({
   error: { type: String, default: '' },
   suffix: { type: String, default: '' },
   options: { type: Array, default: null },
+  searchable: Boolean,
   textarea: Boolean,
   rows: { type: Number, default: 4 },
   disabled: Boolean,
   readonly: Boolean,
+  locked: Boolean,
+  lockedHint: { type: String, default: '' },
   required: Boolean,
   autocomplete: { type: String, default: undefined },
   inputmode: { type: String, default: undefined },
@@ -106,8 +124,11 @@ const a11y = computed(() => ({
   'aria-describedby': props.error ? errorId.value : props.hint ? hintId.value : undefined,
 }))
 
-const base =
-  'w-full rounded-xl border bg-white px-3 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400'
+const base = computed(() =>
+  props.locked
+    ? 'w-full cursor-default rounded-xl border bg-slate-50 px-3 text-xs text-slate-500 outline-none'
+    : 'w-full rounded-xl border bg-white px-3 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400'
+)
 
 const borderClass = computed(() => (props.error ? 'border-red-500' : 'border-slate-200'))
 </script>

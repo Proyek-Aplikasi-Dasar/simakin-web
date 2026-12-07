@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="relative w-[360px] max-w-full">
+  <div ref="root" class="static min-w-0 flex-1 sm:relative sm:max-w-[360px]">
     <label
       class="flex h-10 items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-100 px-3 focus-within:border-blue-200 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100"
     >
@@ -14,12 +14,12 @@
         aria-controls="global-search-list"
         :aria-expanded="panelOpen"
         :aria-activedescendant="active >= 0 ? `gs-opt-${active}` : undefined"
-        placeholder="Cari siswa, perusahaan, menu…"
-        class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+        :placeholder="placeholder"
+        class="min-w-0 flex-1 text-ellipsis bg-transparent text-sm outline-none placeholder:text-slate-400"
         @focus="open = true"
         @keydown="onKeydown"
       />
-      <span class="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-medium leading-[14px] text-slate-500">
+      <span class="hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-medium leading-[14px] text-slate-500 md:block">
         Ctrl K
       </span>
     </label>
@@ -28,9 +28,11 @@
       v-if="panelOpen"
       id="global-search-list"
       role="listbox"
-      class="absolute left-0 top-12 z-30 max-h-[420px] w-[420px] max-w-[90vw] overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 shadow-lg"
+      class="absolute inset-x-3 top-[calc(100%+4px)] z-30 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white py-2 shadow-lg sm:inset-x-auto sm:left-0 sm:top-12 sm:max-h-[420px] sm:w-[420px] sm:max-w-[90vw]"
     >
-      <p v-if="!term" class="px-4 py-3 text-xs text-slate-500">Ketik untuk mencari menu, siswa (nama / NIS), atau perusahaan.</p>
+      <p v-if="!term" class="px-4 py-3 text-xs text-slate-500">
+        {{ hintKosong }}
+      </p>
 
       <template v-else>
         <template v-for="s in sections" :key="s.title">
@@ -72,11 +74,18 @@
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../services/api'
+import { useAuthStore } from '../stores/auth'
+import { fetchAllPages } from '../utils/siswa'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
   menuItems: { type: Array, default: () => [] },
+  searchData: { type: Boolean, default: true },
+  scope: { type: String, default: 'admin', validator: (v) => ['admin', 'guru'].includes(v) },
 })
+
+const auth = useAuthStore()
+const isGuru = computed(() => props.scope === 'guru')
 
 const MIN_CHARS = 2
 const LIMIT = 5
@@ -124,10 +133,80 @@ const kosong = computed(
 let timer = null
 let seq = 0
 
+const URUTAN = { active: 3, pending: 2, completed: 1 }
+
+async function bimbinganGuru() {
+  const nip = auth.user?.username
+  if (!nip) throw new Error('NIP guru tidak ditemukan')
+  const lokasiAll = await fetchAllPages('/api/lokasi-pkl')
+  const perSiswa = new Map()
+  for (const l of lokasiAll) {
+    if (l.guru?.nip !== nip || !URUTAN[l.status] || !l.siswa?.id) continue
+    const lama = perSiswa.get(l.siswa.id)
+    const lebihBaik =
+      !lama || URUTAN[l.status] > URUTAN[lama.status] || (URUTAN[l.status] === URUTAN[lama.status] && l.id > lama.id)
+    if (lebihBaik) perSiswa.set(l.siswa.id, l)
+  }
+  return [...perSiswa.values()]
+}
+
+async function alamatPerusahaan() {
+  const rows = await fetchAllPages('/api/perusahaan')
+  return new Map(rows.map((p) => [p.id, p.alamat ?? '']))
+}
+
+async function cariGuru(t, mine) {
+  try {
+    const [list, alamatRes] = await Promise.all([bimbinganGuru(), alamatPerusahaan().catch(() => new Map())])
+    if (mine !== seq) return
+    const kecilT = t.toLowerCase()
+
+    siswa.value = list
+      .filter((l) => `${l.siswa.nama ?? ''} ${l.siswa.nis ?? ''}`.toLowerCase().includes(kecilT))
+      .sort((a, b) => (a.siswa.nama ?? '').localeCompare(b.siswa.nama ?? ''))
+      .slice(0, LIMIT)
+      .map((l) => ({
+        key: `s-${l.siswa.id}`,
+        icon: 'user',
+        label: l.siswa.nama ?? `Siswa ${l.siswa.nis}`,
+        sub: ['NIS ' + l.siswa.nis, l.perusahaan?.nama].filter(Boolean).join(' · '),
+        to: `/guru/siswa-bimbingan/${l.siswa.id}`,
+      }))
+
+    const perusahaanMap = new Map()
+    for (const l of list) {
+      if (!l.perusahaan?.nama) continue
+      const pr = { ...l.perusahaan, alamat: alamatRes.get(l.perusahaan.id) ?? '' }
+      if (!`${pr.nama} ${pr.alamat}`.toLowerCase().includes(kecilT)) continue
+      const ada = perusahaanMap.get(pr.nama)
+      if (ada) ada.jumlah++
+      else perusahaanMap.set(pr.nama, { ...pr, jumlah: 1 })
+    }
+    perusahaan.value = [...perusahaanMap.values()]
+      .sort((a, b) => a.nama.localeCompare(b.nama))
+      .slice(0, LIMIT)
+      .map((pr) => ({
+        key: `p-${pr.id ?? pr.nama}`,
+        icon: 'building',
+        label: pr.nama,
+        sub: `${pr.jumlah} siswa bimbingan${pr.alamat ? ' · ' + pr.alamat : ''}`,
+        to: { path: '/guru/siswa-bimbingan', query: { perusahaan: pr.nama } },
+      }))
+  } catch {
+    if (mine !== seq) return
+    siswa.value = []
+    perusahaan.value = []
+    failed.siswa = failed.perusahaan = true
+  }
+  loading.value = false
+}
+
 async function cari(t) {
   const mine = ++seq
   loading.value = true
   failed.siswa = failed.perusahaan = false
+
+  if (isGuru.value) return cariGuru(t, mine)
 
   const [s, p] = await Promise.allSettled([
     api.get('/api/siswa', { params: { search: t } }),
@@ -168,7 +247,7 @@ watch(q, () => {
   clearTimeout(timer)
   active.value = -1
   const t = term.value
-  if (t.length < MIN_CHARS) {
+  if (t.length < MIN_CHARS || !props.searchData) {
     seq++ 
     siswa.value = []
     perusahaan.value = []
@@ -191,7 +270,7 @@ function tutup() {
 }
 
 function pilih(it) {
-  router.push(it.to)
+  router.push(it.to).catch(() => {})
   q.value = ''
   tutup()
   input.value?.blur()
@@ -230,7 +309,6 @@ function onDocClick(e) {
   if (root.value && !root.value.contains(e.target)) tutup()
 }
 
-// Ctrl K: halaman yang punya pencarian sendiri sudah memanggil preventDefault(), maka dilewati
 function onShortcut(e) {
   if (e.defaultPrevented) return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -240,12 +318,30 @@ function onShortcut(e) {
   }
 }
 
+const kecil = ref(false)
+const placeholder = computed(() => {
+  if (!props.searchData) return 'Cari menu…'
+  return kecil.value ? 'Cari menu, siswa…' : 'Cari siswa, perusahaan, menu…'
+})
+const hintKosong = computed(() => {
+  if (!props.searchData) return 'Ketik untuk mencari menu.'
+  return isGuru.value
+    ? 'Ketik untuk mencari menu, siswa bimbingan (nama / NIS), atau perusahaan tempat PKL.'
+    : 'Ketik untuk mencari menu, siswa (nama / NIS), atau perusahaan.'
+})
+let mq = null
+const syncKecil = () => (kecil.value = mq.matches)
+
 onMounted(() => {
+  mq = window.matchMedia('(max-width: 639px)')
+  syncKecil()
+  mq.addEventListener('change', syncKecil)
   document.addEventListener('mousedown', onDocClick)
   window.addEventListener('keydown', onShortcut)
 })
 onBeforeUnmount(() => {
   clearTimeout(timer)
+  mq?.removeEventListener('change', syncKecil)
   document.removeEventListener('mousedown', onDocClick)
   window.removeEventListener('keydown', onShortcut)
 })

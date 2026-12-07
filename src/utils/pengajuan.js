@@ -4,11 +4,26 @@ export const PENGAJUAN_STATUS = {
   rejected: { label: 'Ditolak', box: 'border-red-200 bg-red-50 text-red-700' },
 }
 
+export const SUMBER_PILIHAN = {
+  daftar_perusahaan_mitra: 'Daftar perusahaan mitra',
+  daftar_perusahaan_siswa: 'Daftar perusahaan siswa',
+}
+
+export function sumberPilihanLabel(value) {
+  return SUMBER_PILIHAN[value] ?? ''
+}
+
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const TZ = 'Asia/Jakarta'
 
+const WIB_PLAIN = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/
+
 function partsOf(iso) {
   if (!iso) return null
+  const plain = WIB_PLAIN.exec(String(iso).trim())
+  if (plain) {
+    return { y: Number(plain[1]), m: Number(plain[2]), d: Number(plain[3]), hh: plain[4], mm: plain[5] }
+  }
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return null
 

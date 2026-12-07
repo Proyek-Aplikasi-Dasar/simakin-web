@@ -1,20 +1,10 @@
 import { ref } from 'vue'
 import api, { getErrorMessage } from '../services/api'
 import { useToastStore } from '../stores/toast'
+import { fetchAllPages } from '../utils/siswa'
 
-export async function fetchAll(url) {
-  let page = 1
-  let lastPage = 1
-  let all = []
-
-  do {
-    const { data } = await api.get(url, { params: { page } })
-    all = all.concat(data.data)
-    lastPage = data.meta?.last_page ?? 1
-    page++
-  } while (page <= lastPage)
-
-  return all
+export function fetchAll(url) {
+  return fetchAllPages(url)
 }
 
 export function useMasterResource(
@@ -27,7 +17,7 @@ export function useMasterResource(
   const loading = ref(false)
   const saving = ref(false)
   const error = ref('')
-  const fieldErrors = ref({}) // { nama: 'pesan error', ... } dari respons 422
+  const fieldErrors = ref({}) 
 
   async function load() {
     loading.value = true
@@ -69,7 +59,6 @@ export function useMasterResource(
           Object.entries(errors).map(([field, messages]) => [field, messages[0]])
         )
       } else if (status && status < 500 && ![401, 403, 419, 429].includes(status)) {
-        // 401/403/419/429/5xx sudah ditangani interceptor di api.js
         toast.show(getErrorMessage(err), 'error')
       }
       return false
@@ -78,10 +67,10 @@ export function useMasterResource(
     }
   }
 
-  async function remove(row) {
+  async function remove(row, { silent = false } = {}) {
     try {
       const { data } = await api.delete(`${endpoint}/${row.id}`)
-      toast.show(data.message || `${name} berhasil dihapus.`)
+      if (!silent) toast.show(data.message || `${name} berhasil dihapus.`)
       await load()
       return true
     } catch (err) {

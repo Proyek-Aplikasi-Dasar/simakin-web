@@ -109,11 +109,12 @@ import FormField from '../../components/FormField.vue'
 import InfoItem from '../../components/InfoItem.vue'
 import InfoAlert from '../../components/InfoAlert.vue'
 import PenilaianSiswaCard from '../../components/PenilaianSiswaCard.vue'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import AppIcon from '../../components/AppIcon.vue'
 
 const props = defineProps({
   siswaId: { type: [String, Number], required: true },
-  mode: { type: String, default: 'isi' }, // 'isi' | 'edit'
+  mode: { type: String, default: 'isi' }, 
 })
 
 const toast = useToastStore()
@@ -142,6 +143,8 @@ const { errorOf, validate, touch } = useFormValidation(
   { external: () => fieldErrors.value }
 )
 
+const { markClean } = useUnsavedGuard(() => ({ ...form }), { save: submit })
+
 async function load() {
   loading.value = true
   error.value = ''
@@ -152,6 +155,7 @@ async function load() {
     error.value = getErrorMessage(err, 'Gagal memuat data siswa.')
   } finally {
     loading.value = false
+    markClean()
   }
 }
 
@@ -160,7 +164,7 @@ async function loadTersimpan() {
 }
 
 async function submit() {
-  if (saving.value || !validate()) return
+  if (saving.value || !validate()) return false
   saving.value = true
   fieldErrors.value = {}
   try {
@@ -182,6 +186,7 @@ async function submit() {
   } finally {
     saving.value = false
   }
+  return false
 }
 
 onMounted(load)

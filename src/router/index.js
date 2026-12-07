@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { abortPendingRequests } from '../services/api'
 
 function masterFormRoutes(type) {
   const component = () => import('../views/admin/MasterFormPage.vue')
@@ -68,6 +69,18 @@ const routes = [
         path: 'master-data/siswa/:id/presensi',
         name: 'siswa-presensi',
         component: () => import('../views/admin/SiswaPresensiPage.vue'),
+        props: true,
+      },
+      {
+        path: 'master-data/siswa/:id/jurnal',
+        name: 'siswa-jurnal',
+        component: () => import('../views/admin/SiswaJurnalPage.vue'),
+        props: true,
+      },
+      {
+        path: 'master-data/siswa/:id/penilaian',
+        name: 'siswa-penilaian',
+        component: () => import('../views/admin/SiswaPenilaianPage.vue'),
         props: true,
       },
       {
@@ -252,6 +265,16 @@ const routes = [
         component: () => import('../views/admin/AkunFormPage.vue'),
         props: true,
       },
+      {
+        path: 'profil',
+        name: 'admin-profil',
+        component: () => import('../views/admin/ProfilView.vue'),
+      },
+      {
+        path: 'profil/edit',
+        name: 'admin-profil-edit',
+        component: () => import('../views/admin/EditProfilPage.vue'),
+      },
       ...masterFormRoutes('jurusan'),
       ...masterFormRoutes('kompetensi'),
       ...masterFormRoutes('gelombang'),
@@ -288,12 +311,17 @@ const routes = [
       {
         path: '',
         name: 'guru-home',
-        component: () => import('../views/Dashboard.vue'),
+        component: () => import('../views/guru/GuruDashboard.vue'),
       },
       {
         path: 'presensi-siswa',
         name: 'guru-presensi-siswa',
         component: () => import('../views/guru/PresensiSiswaView.vue'),
+      },
+      {
+        path: 'presensi-siswa/tambah',
+        name: 'guru-presensi-tambah',
+        component: () => import('../views/admin/PresensiSiswaFormPage.vue'),
       },
       {
         path: 'presensi-siswa/siswa/:id',
@@ -311,6 +339,22 @@ const routes = [
         path: 'presensi-siswa/:id',
         name: 'guru-presensi-detail',
         component: () => import('../views/guru/PresensiSiswaDetailPage.vue'),
+        props: true,
+      },
+      {
+        path: 'rekap-presensi-jurnal',
+        name: 'guru-rekap-presensi-jurnal',
+        component: () => import('../views/guru/RekapPresensiJurnalPage.vue'),
+      },
+      {
+        path: 'siswa-bimbingan',
+        name: 'guru-siswa-bimbingan',
+        component: () => import('../views/guru/SiswaBimbinganView.vue'),
+      },
+      {
+        path: 'siswa-bimbingan/:id',
+        name: 'guru-siswa-bimbingan-detail',
+        component: () => import('../views/guru/SiswaBimbinganDetailPage.vue'),
         props: true,
       },
     ],
@@ -341,6 +385,10 @@ router.beforeEach(async (to) => {
   if (to.meta.allowedRoles && !to.meta.allowedRoles.includes(auth.role)) {
     return auth.homePath
   }
+})
+
+router.beforeResolve((to, from) => {
+  if (to.path !== from.path) abortPendingRequests()
 })
 
 export default router

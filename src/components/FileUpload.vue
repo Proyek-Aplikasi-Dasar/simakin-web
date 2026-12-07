@@ -9,6 +9,6 @@ defineProps({ label: { type: String, default: 'Upload File' } })
 const emit = defineEmits(['file-selected'])
 
 function onChange(file) {
-  if (file) emit('file-selected', file)
+  emit('file-selected', file)
 }
 </script>

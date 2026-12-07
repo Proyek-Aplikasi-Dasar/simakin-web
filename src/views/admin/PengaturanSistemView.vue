@@ -3,30 +3,28 @@
     <PageHeader
       :breadcrumb="[{ label: 'Lainnya' }, { label: 'Pengaturan Sistem' }]"
       title="Pengaturan Sistem"
-      subtitle="Atur jam presensi harian dan penilaian bulanan: bulan aktif, tanggal pengisian, dan token."
+      subtitle="Atur jam presensi harian dan penilaian bulanan: bulan aktif."
     />
 
-    <div class="flex max-w-[800px] flex-col gap-6">
+    <div class="flex flex-col gap-6">
       <FormCard title="Jam Presensi" description="Presensi cukup satu kali per hari, tanpa presensi masuk dan pulang.">
         <p v-if="loadError" class="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">{{ loadError }}</p>
-        <p v-if="loading" class="text-sm text-slate-500">Memuat data...</p>
+        <PageSkeleton v-if="loading" :blocks="2" />
 
         <div v-else class="flex flex-col gap-5">
           <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <FormField
+            <TimeSelect
               id="mulai"
               v-model="form.mulai"
-              type="time"
               label="Presensi Dibuka"
-              hint="Waktu WIB."
+              :note="catatan('mulai')"
               :error="fieldErrors.mulai"
             />
-            <FormField
+            <TimeSelect
               id="selesai"
               v-model="form.selesai"
-              type="time"
               label="Presensi Ditutup"
-              hint="Waktu WIB. Harus setelah jam dibuka."
+              :note="catatan('selesai')"
               :error="fieldErrors.selesai"
             />
           </div>
@@ -34,6 +32,13 @@
           <p v-if="jumlahLain > 0" class="rounded-lg bg-blue-50 p-3 text-xs text-slate-600">
             Di BE ada {{ jumlahLain }} jam presensi lain. Halaman ini hanya menampilkan dan mengubah yang pertama.
           </p>
+
+          <SwitchRow
+            v-model="aktif"
+            label="Jam presensi aktif"
+            hint="Jika dinonaktifkan, jam ini tidak dipakai untuk membatasi presensi siswa."
+          />
+          <p v-if="fieldErrors.is_active" class="-mt-3 text-xs text-red-600">{{ fieldErrors.is_active }}</p>
 
           <div class="pointer-events-none opacity-60" title="Menunggu kolom dari BE">
             <SwitchRow
@@ -75,27 +80,46 @@
 import { reactive, ref, onMounted } from 'vue'
 import PageHeader from '../../components/PageHeader.vue'
 import FormCard from '../../components/FormCard.vue'
-import FormField from '../../components/FormField.vue'
+import TimeSelect from '../../components/TimeSelect.vue'
 import SwitchRow from '../../components/SwitchRow.vue'
 import PenilaianBulananSettings from '../../components/PenilaianBulananSettings.vue'
 import AppIcon from '../../components/AppIcon.vue'
+import PageSkeleton from '../../components/PageSkeleton.vue'
 import { getErrorMessage } from '../../services/api'
 import { useMasterResource, fetchAll } from '../../composables/useMasterResource'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 
 const ENDPOINT = '/api/waktu-absen'
 
+const hhmm = (v) => (v ? String(v).slice(0, 5) : '')
+
 const form = reactive({ mulai: '', selesai: '' })
 const selfie = ref(true)
-const current = ref(null) 
+const aktif = ref(true)
+const current = ref(null)
 const jumlahLain = ref(0)
 const loading = ref(true)
 const loadError = ref('')
 
 const { saving, fieldErrors, save } = useMasterResource(ENDPOINT, { name: 'Jam presensi', reload: false })
 
+const aktifTersimpan = () => (current.value?.is_active == null ? true : !!current.value.is_active)
+
+const { markClean } = useUnsavedGuard(
+  () => ({ mulai: form.mulai, selesai: form.selesai, aktif: aktif.value }),
+  { save: persist }
+)
+
+function catatan(key) {
+  const lama = hhmm(current.value?.[key])
+  if (!lama || form[key] === lama) return ''
+  return `Diubah dari ${lama} WIB · belum disimpan`
+}
+
 function fill() {
-  form.mulai = current.value?.mulai ?? ''
-  form.selesai = current.value?.selesai ?? ''
+  form.mulai = hhmm(current.value?.mulai)
+  form.selesai = hhmm(current.value?.selesai)
+  aktif.value = aktifTersimpan()
 }
 
 async function load(silent = false) {
@@ -110,6 +134,7 @@ async function load(silent = false) {
     loadError.value = getErrorMessage(err, 'Gagal memuat jam presensi.')
   } finally {
     loading.value = false
+    markClean()
   }
 }
 
@@ -118,13 +143,21 @@ function reset() {
   fill()
 }
 
-async function submit() {
-  const ok = await save({
+function persist() {
+  return save({
     mode: current.value ? 'edit' : 'create',
     row: current.value,
-    values: { mulai: form.mulai, selesai: form.selesai, keterangan: current.value?.keterangan ?? null },
+    values: {
+      mulai: form.mulai,
+      selesai: form.selesai,
+      keterangan: current.value?.keterangan ?? null,
+      is_active: aktif.value,
+    },
   })
-  if (ok) await load(true)
+}
+
+async function submit() {
+  if (await persist()) await load(true)
 }
 
 onMounted(load)

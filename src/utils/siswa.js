@@ -1,6 +1,7 @@
 import api from '../services/api'
+import { cachedRequest } from './requestCache'
 
-export async function fetchAllPages(url, params = {}) {
+async function loadAllPages(url, params) {
   const first = await api.get(url, { params: { ...params, page: 1 } })
   const last = first.data.meta?.last_page ?? 1
   let rows = first.data.data
@@ -11,6 +12,16 @@ export async function fetchAllPages(url, params = {}) {
     rows = rows.concat(...rest.map((r) => r.data.data))
   }
   return rows
+}
+
+function ttlFor(url) {
+  return url.startsWith('/api/absensi') ? 10_000 : 60_000
+}
+
+export async function fetchAllPages(url, params = {}) {
+  const key = `${url}?${JSON.stringify(params)}`
+  const rows = await cachedRequest(key, () => loadAllPages(url, params), ttlFor(url))
+  return rows.slice()
 }
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -52,6 +63,8 @@ export const PKL_STATUS = {
   aktif: { label: 'Aktif', box: 'border-emerald-200 bg-emerald-50 text-emerald-700', dot: 'bg-emerald-700' },
   belum: { label: 'Belum Ditempatkan', box: 'border-yellow-200 bg-yellow-50 text-yellow-700', dot: 'bg-yellow-700' },
   selesai: { label: 'Selesai', box: 'border-blue-200 bg-blue-50 text-blue-700', dot: 'bg-blue-700' },
+  dibatalkan: { label: 'PKL Dibatalkan', box: 'border-red-100 bg-red-50 text-red-700', dot: 'bg-red-700' },
+  nonaktif: { label: 'Akun Nonaktif', box: 'border-slate-200 bg-slate-100 text-slate-500', dot: 'bg-slate-400' },
 }
 
 export const ABSEN_STATUS = {
@@ -89,6 +102,32 @@ export function groupBySiswa(lokasiList) {
   const picked = new Map()
   groups.forEach((list, id) => picked.set(id, pickLokasi(list)))
   return picked
+}
+
+export function hariKerja(from, to) {
+  const a = parseDate(from)
+  const b = parseDate(to)
+  if (!a || !b || a > b) return 0
+  let n = 0
+  for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
+    const w = d.getDay()
+    if (w !== 0 && w !== 6) n++
+  }
+  return n
+}
+
+export function rentangEfektif(from, to, lokasi, today = toIso(new Date())) {
+  let awal = from
+  let akhir = to < today ? to : today
+  const mulai = lokasi?.tanggal_mulai ? String(lokasi.tanggal_mulai).slice(0, 10) : null
+  const selesai = lokasi?.tanggal_selesai ? String(lokasi.tanggal_selesai).slice(0, 10) : null
+  if (mulai && mulai > awal) awal = mulai
+  if (selesai && selesai < akhir) akhir = selesai
+  return { from: awal, to: akhir }
+}
+
+export function hitungEfektif(c, from, to) {
+  return Math.max(c.hadir + c.izin + c.sakit, hariKerja(from, to) - c.libur)
 }
 
 export function hitungKehadiran(rows) {

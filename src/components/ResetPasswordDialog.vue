@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="show"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
     @click.self="close"
   >
     <form
@@ -77,7 +77,7 @@ import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
   show: Boolean,
-  user: { type: Object, default: null }, // { id, name }
+  user: { type: Object, default: null }, 
 })
 const emit = defineEmits(['close', 'saved'])
 
@@ -87,7 +87,6 @@ const confirmation = ref('')
 const error = ref('')
 const saving = ref(false)
 
-// Kosongkan form setiap dialog dibuka
 watch(
   () => props.show,
   (open) => {
